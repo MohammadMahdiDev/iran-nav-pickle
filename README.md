@@ -53,7 +53,7 @@ iran-nav-v2/
 │  ├─ build_sprites.py               ساخت اسپرایت‌شیت MapLibre با Pillow
 │  └─ preview_mbtiles.py             پیش‌نمایش تصویری از محتوای واقعی .mbtiles
 ├─ data/provinces.json               bbox ۳۱ استان (برای گردش‌کار ساخت کاشی استان‌ها)
-└─ .github/workflows/build-provinces-mbtiles.yml   ساخت خودکار MBTiles همهٔ استان‌ها
+└─ tools/workflows/build-provinces-mbtiles.yml   گردش‌کار GitHub Actions ساخت خودکار MBTiles همهٔ استان‌ها
 ```
 
 ### استایل MapLibre (`theme/StyleBuilder.kt`)
@@ -175,7 +175,7 @@ python3 tools/build_mbtiles.py --pbf iran-latest.osm.pbf \
 
 ## گردش‌کار گیت‌هاب برای همهٔ ۳۱ استان
 
-`.github/workflows/build-provinces-mbtiles.yml` (فقط `workflow_dispatch`):
+`tools/workflows/build-provinces-mbtiles.yml` (برای فعال شدن باید در مخزن به `.github/workflows/build-provinces-mbtiles.yml` کپی شود؛ توکن ربات این اجرا مجوز ثبت فایل گردش‌کار در `.github/workflows` را نداشت، هرچند فایل روی دیسک همین محیط در `.github/workflows/` هم هست). گردش‌کار فقط `workflow_dispatch` دارد:
 
 - ورودی‌ها: `province` (`all` یا مثل `tehran,qom`)، `minzoom` (۹)، `maxzoom` (۱۵ یا ۱۶)،
   `publish_release` (بولین)
