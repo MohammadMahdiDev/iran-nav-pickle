@@ -14,3 +14,6 @@ iran-latest.osm.pbf
 packages/
 *.spool
 *.part
+
+# پوشهٔ زائد ابزار اندروید در این محیط
+?/

@@ -49,8 +49,9 @@ class ProvinceStore(rootDir: File) {
     fun pendingBytes(id: String): Long = tempFile(id).let { if (it.isFile) it.length() else 0L }
 
     fun statusOf(p: ProvinceInfo, downloadingIds: Set<String>): ProvinceStatus = when {
-        isInstalled(p.id) -> ProvinceStatus.INSTALLED
+        // دانلود/به‌روزرسانی در جریان، بر وضعیت نصب‌شده اولویت دارد تا نوار پیشرفت دیده شود
         p.id in downloadingIds -> ProvinceStatus.DOWNLOADING
+        isInstalled(p.id) -> ProvinceStatus.INSTALLED
         else -> ProvinceStatus.AVAILABLE
     }
 

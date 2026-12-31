@@ -149,6 +149,8 @@ python3 tools/build_provinces.py --pbf iran-latest.osm.pbf --province tehran,qom
 
 `.github/workflows/build-provinces.yml` با `workflow_dispatch` ورودی‌های `province` (مثل `tehran,qom` یا `all`) و `publish_release` را می‌گیرد: نصب `osmium`، دانلود/کش `iran-latest.osm.pbf`، ساخت بسته‌ها، بارگذاری artifact و در صورت `all` + `publish_release` انتشار در ریلیز `provinces-v1` و کامیت کاتالوگ به‌روز. (دانلود Geofabrik در گیت‌هاب‌اکشن‌های عمومی بدون هزینه است؛ در این محیط بسته‌ها به‌صورت محلی ساخته و در همان ریلیز بارگذاری شدند.)
 
+**آزمایش واقعی گردش‌کار:** با اجرای آزمایشی برای استان قم (`province=qom`، `publish_release=false`) در [run 53044704669](https://github.com/MohammadMahdiDev/iran-nav-pickle/actions/runs/53044704669) همهٔ گام‌ها در ۱ دقیقه و ۳۳ ثانیه سبز شدند (Checkout، نصب pyosmium، دانلود PBF گِئوفابریک، ساخت بستهٔ `.irnav`، بارگذاری artifact؛ گام‌های انتشار/کامیت طبق شرط عمداً skip شدند).
+
 ---
 
 ## ساخت، تست و اعتبارسنجی

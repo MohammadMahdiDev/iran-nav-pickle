@@ -39,7 +39,9 @@ class StoreTest {
             assertEquals(InstallResult.Success, res)
             assertTrue(store.isInstalled("tehran"))
             assertFalse(store.tempFile("tehran").exists())
-            assertEquals(ProvinceStatus.INSTALLED, store.statusOf(p, setOf("tehran")))
+            assertEquals(ProvinceStatus.INSTALLED, store.statusOf(p, emptySet()))
+            // هنگام به‌روزرسانی (دانلود مجدد روی نصب موجود)، وضعیت دانلود نمایش داده می‌شود
+            assertEquals(ProvinceStatus.DOWNLOADING, store.statusOf(p, setOf("tehran")))
             assertEquals(listOf("tehran"), store.installedIds())
             assertEquals(content.size.toLong(), store.installedBytes())
             // حذف
