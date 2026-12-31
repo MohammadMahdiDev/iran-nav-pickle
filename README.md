@@ -1,155 +1,198 @@
-# 🗺️ مسیریاب آفلاین ایران — iran-nav-pickle
+# مسیریاب آفلاین ایران — نسخهٔ ۲٫۰٫۰ (MapLibre Native + کاشی‌های برداری واقعی)
 
-اپ اندروید مسیریاب آفلاین با نقشهٔ برداری **۲٫۵ بعدی** از ایران، برای **گوشی** و **مانیتور خودرو** از یک APK واحد؛ با **۳۱ بستهٔ واقعی استان** ساخته‌شده از دادهٔ اوپن‌استریت‌مپ (Geofabrik)، نمایش **دست‌اندازها** و **دوربین‌های سرعت**، ثبت سریع آفلاین و سرعت‌سنج فوق‌نرم.
+نسخهٔ ۲ مسیریاب آفلاین ایران از پایه با **موتور واقعی `MapLibre Native Android` (OpenGL ES)** و
+**کاشی‌های برداری استاندارد MBTiles (Mapbox Vector Tile v2)** ساخته شده است؛ خبری از رندرر دستی
+`Canvas` یا ماکاپ HTML ساختگی نیست. نقشه کاملاً آفلاین از APK خوانده می‌شود.
 
-- **بستهٔ نصبی (نسخهٔ ۱٫۰٫۰):** [iran-nav-v1.0.0.apk](https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/app-v1.0.0/iran-nav-v1.0.0.apk)
-- **بسته‌های نقشهٔ ۳۱ استان:** [ریلیز provinces-v1](https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/tag/provinces-v1) · حجم کل: حدود **۵۶ مگابایت** · **۱٬۸۴۰٬۶۷۳** خیابان/راه · **۷٬۶۲۶** دست‌انداز · **۳٬۰۵۶** دوربین سرعت
-- **اپلیکیشن:** `ir.mahdi.irannav` · `minSdk=27` (اندروید 8.1) · `targetSdk=34` · `compileSdk=35` · کاتلین · بدون AndroidX/Compose (فقط فریم‌ورک اندروید)
-- **مجوزها:** فقط `ACCESS_FINE_LOCATION`، `ACCESS_COARSE_LOCATION` و `INTERNET` (اینترنت صرفاً برای دریافت `manifest.json` و دانلود بستهٔ استان‌ها از گیت‌هاب؛ هیچ ردیابی یا ارسال مکان وجود ندارد)
-
-> ⚠️ **صداقت آزمایش:** این پروژه با تست‌های واحد JUnit (۵۲ تست)، ساخت APK، بررسی امضا/مجوزها و اسکن dex تأیید شده است؛ **روی گوشی و مانیتور واقعی تست نشده** (در این محیط دستگاه اندرویدی در دسترس نبود). همچنین مسیریابی نوبت‌به‌نوبت آفلاین (فاز ۲) پیاده‌سازی نشده و تصویر «مسیریابی فعال» در پیش‌نمایش‌ها، طرح تأییدشدهٔ فاز ۲ است.
+| | |
+|---|---|
+| بستهٔ برنامه | `ir.mahdi.irannav` |
+| نسخه | `versionName = 2.0.0` · `versionCode = 20000` (نصب روی نسخهٔ ۱ بدون حذف) |
+| کمینهٔ اندروید | `minSdk = 27` (اندروید ۸٫۱) · `targetSdk = 34` · `compileSdk = 35` |
+| پردازنده‌ها | `arm64-v8a` (Honor X9b) و `armeabi-v7a` (مانیتور خودرو FYT UIS8141E) |
+| موتور نقشه | `org.maplibre.gl:android-sdk:11.11.0` |
+| دادهٔ نمونهٔ همراه APK | `assets/maps/tehran-sample.mbtiles` — ۱٬۷۲۹ کاشی، زوم ۱۰ تا ۱۶، ۹٫۹۵ مگابایت |
 
 ---
 
-## پیش‌نمایش‌های نهایی (طراحی ترکیبی هارک + پیکل)
+## نمای کلی تصویری
 
-| رانندگی آزاد — شب | مسیریابی فعال — شب (فاز ۲) |
-|---|---|
-| ![](previews/preview-1-freedrive-night.png) | ![](previews/preview-3-active-route.png) |
+پیش‌نمایش‌های زیر **از خود دادهٔ `.mbtiles` داخل APK** (رمزگشایی مستقیم کاشی‌های MVT و رنگ‌آمیزی با پالت
+تم پیش‌فرض «شبانهٔ اُپال») ساخته شده‌اند؛ یعنی هر خط، بلوک، پارک و برچسب فارسی که می‌بینید واقعاً در
+فایل کاشی وجود دارد:
 
-| مدیریت نقشه‌های آفلاین ۳۱ استان | رانندگی آزاد — روز |
-|---|---|
-| ![](previews/preview-2-provinces-manager.png) | ![](previews/preview-4-freedrive-day.png) |
+- `docs/previews/mbtiles-khavaran-z15.5.png` — محدودهٔ **بزرگراه محلاتی / خاوران / مینای شمالی و جنوبی / آیت‌الله سعیدی** (همان محدودهٔ اسکرین‌شات‌های کاربر) — زوم ۱۵٫۵
+- `docs/previews/mbtiles-tehran-z14.png` — نمای کلی تهران مرکزی-شرقی — زوم ۱۴٫۲
 
-| گوشی عمودی ۳۹۰×۸۴۴ | نشان‌های ایمنی و جهت‌یابی |
-|---|---|
-| ![](previews/preview-5-phone-portrait.png) | ![](previews/preview-6-safety-icons.png) |
-
-پیش‌نمایش‌ها با فونت واقعی وزیرمتن و رندر Chromium/HarfBuzz ساخته شده‌اند (`previews/src/build_previews.py`).
-
-### ظرافت‌های اعمال‌شده در طراحی
-
-- **اسکلت هارک:** تابلوهای زرد دست‌انداز و دوربین قرمز سرعت همراه قرص سفید محدودیت (`۶۰`)، نوارهای هشدار بالا، خط‌چین ظریف وسط خیابان‌ها، دکمهٔ طلایی درشت «ثبت سریع»، قرص نام خیابان فعلی پایین صفحه، فیلترهای «همه / نصب‌شده / در حال دانلود» و نسخهٔ گوشی عمودی.
-- **پالت گرم پیکل:** ابسیدین گرم + طلایی-مسی `#EAB58E` در شب و شنی-کرم بدون خیرگی در روز؛ هماهنگ با `car-launcher-pickle`.
-- **سرعت‌سنج بدون برخورد:** عدد سرعت، «کیلومتر بر ساعت» و «قفل ماهواره | ۱۱» با هندسهٔ دقیق `SpeedGauge.kt` (طراحی ۱۶۴×۱۶۶) چیده می‌شوند؛ نشان قرمز `۶۰` بیرون از کمان و کنار آن است و هیچ‌کدام روی خط‌چین‌ها/کمان نمی‌افتند (تست `everySpeed0to240_fitsInsideRingWithClearance` برای همهٔ اعداد ۰..۲۴۰).
-- **فلش جهت‌یابی خوابیده:** فلش ۳D روی سطح خیابان خوابیده‌تر رسم می‌شود (نسبت ارتفاع به عرض حدود ۰٫۸) با سایهٔ نرم و هالهٔ گرم زیرش و حاشیهٔ روشن؛ در حالت‌های شب و روز رنگ‌بندی جداست.
-- **دکمهٔ «پایان مسیر»:** قرمز-مرجانی متوازن با کنتراست فوری و بدون خیرگی (`#E57F6B` حاشیه، `#FFB6A5` متن در شب؛ نسخهٔ روز `#C95A45`/`#B03925`).
-- **اعداد نوار پایین مسیریابی فعال:** همهٔ اعداد (`۱۸ دقیقه`، `۷٫۴ کیلومتر`، `۰۱:۰۰`) به رنگ سفید گرم روشن `#F4F0EA` و کاملاً خوانا.
-- **آیکن استان‌های شاخص:** تهران (برج میلاد)، اصفهان (گنبد)، فارس (ستون‌های تخت جمشید)، خراسان رضوی (حرم)، البرز (کوه)، مازندران (دریا/خورشید)، خوزستان (نخل)، یزد (بادگیر) و گیلان (شالیزار) با آیکن‌های وکتور مینیمال اختصاصی؛ بقیهٔ استان‌ها با آیکن نقشهٔ یک‌دست.
+> این پیش‌نمایش‌ها با `tools/preview_mbtiles.py` از محتوای واقعی SQLite ساخته می‌شوند و جای تست
+> رندر GPU روی گوشی را نمی‌گیرند (پایین‌تر، بخش «محدودیت‌ها» را بخوانید).
 
 ---
 
-## امکانات فاز ۱
-
-### ۱) یک APK، دو حالت با تشخیص هوشمند + انتخاب دستی
-- **حالت خودرو:** صفحهٔ افقی پهن (مثل `1024×600` مانیتور FYT `UIS8141E`، اندروید 8.1، رم ۲ گیگ) با دکمه‌های درشت ۵۶dp، ستون کنترل چپ، سرعت‌سنج بزرگ پایین-راست، دکمهٔ طعمه‌ای درشت «ثبت سریع» پایین-چپ.
-- **حالت گوشی:** عمودی (مثل Honor X9b با `390×844`dp) مناسب یک‌دست: GPS بالا-چپ، نام خیابان و هشدارهای انباشته بالا-راست، دکمه‌های شناور چپ/راست و شیت پایین شامل سرعت‌سنج و «ثبت سریع».
-- **تنظیمات → حالت نمایش:** خودکار / خودرو / گوشی (منطق `LayoutMode.kt` — خودکار برای صفحه‌های افقی با نسبت ≤ ۲٫۰ حالت خودرو و برای گوشی عمودی/افقی بسیار کشیده حالت گوشی انتخاب می‌کند).
-
-### ۲) تم شب/روز
-- شب: زمین سرمه‌ای-مشکی، خیابان‌های خاکستری با خط‌چین، پارک سبز تیره، طلایی-مسی `#EAB58E`.
-- روز: زمین شنی-کرم، خیابان‌های سفید با حاشیهٔ گرم، پارک سبز روشن، مسی `#A86440`.
-- انتخاب خودکار (۰۶:۳۰ تا ۱۸:۳۰ روز) / شب / روز در تنظیمات (`ThemeLogic.kt`).
-
-### ۳) رندرر برداری ۲٫۵ بعدی واقعی (بدون وابستگی بیرونی)
-- موتور رندر **بومی روی Canvas** با دوربین پرسپکتیو (`MapProjection.kt`، پورت مستقیم هندسهٔ پیش‌نمایش‌های تأییدشده: pitch، افق، کوچک‌شدن با فاصله):
-  - رسم خیابان‌ها با عرض واقعی (نوارهای پرسپکتیو offset‌شده در دنیای متری)، حاشیه، و **خط‌چین وسط خیابان**، به‌ترتیب فرعی→بزرگراه؛
-  - پارک‌ها/فضای سبز با گوشهٔ نرم و پهنه‌های آبی؛
-  - **نام فارسی خیابان‌ها هم‌راستا با جاده** با هالهٔ خوانایی، نام شهرها/روستاها؛
-  - لایهٔ **دست‌اندازها (`traffic_calming`)** با نشان نارنجی و لایهٔ **دوربین‌های سرعت (`highway=speed_camera`)** با نشان قرمز + قرص سفید محدودیت سرعت؛
-  - نقاط **ثبت دستی** با حلقهٔ طلایی؛
-  - خودرو (فلش خوابیده با سایهٔ نرم) و چرخش نقشه با جهت حرکت.
-- فقط ویژگی‌های داخل شعاع دید رسم می‌شوند تا روی رم ۲ گیگابایتی روان باشد (`VectorMapView.kt`).
-- **دربارهٔ MapLibre:** وابستگی `org.maplibre.gl:android-sdk` روی Maven Central قابل دریافت بود، ولی به‌دلیل نیاز به AndroidX/Fragment و کتابخانهٔ native سنگین (نامناسب برای APK تک‌فایلی سبک روی اندروید 8.1 با رم ۲ گیگ) و نبود زنجیرهٔ ساخت آفلاین MBTiles/PMTiles در این محیط، مسیر جایگزینِ مجاز بریف انتخاب شد: رندرر برداری ۲٫۵ بعدی بومی روی Canvas با فرمت `.irnav` خودمان.
-
-### ۴) دست‌اندازها و دوربین‌های سرعت + ثبت سریع آفلاین
-- هشدار نزدیک‌شدن ملایم و آفلاین (`HazardAlert.kt`): قرص نارنجی «دست‌انداز | ۱۸۰ متر» و قرص قرمز «دوربین ۶۰ | ۴۵۰ متر» بالای صفحه؛ با سرعت و جهت حرکت، فقط موانع جلوی خودرو هشدار می‌دهند (فیلتر زاویه ±۸۰°)؛ متن کامل: «سرعت‌گیر در ۴۵ متری».
-- دکمهٔ **«ثبت سریع»**: ثبت فوری دست‌انداز یا دوربین در موقعیت فعلی، فقط روی خود دستگاه در `filesDir/manual_points.json` (بدون ارسال به جایی) + فهرست و حذف نقاط در همان دیالوگ (`ManualPointStore.kt`, `QuickRecordDialog.kt`).
-
-### ۵) سرعت‌سنج فوق‌نرم GPS
-- همان `SpeedSmoother.kt` اثبات‌شدهٔ `car-launcher`: دروازهٔ نویز ۱٫۵، محدودکنندهٔ نرخ ۳۵ km/h/s، میانگین متحرک نمایی با ثابت ۰٫۷۵s، چسبیدن تمیز به صفر.
-- هندسهٔ مرکزچین `SpeedGauge.kt` (۱۶۴×۱۶۶): عدد ۱–۲ رقمی ۶۲px و ۳ رقمی ۴۶px با حاشیهٔ امن ≥ ۱۲px از کمان؛ شمارندهٔ ماهواره‌ها با `GnssStatus` (API 24+).
-
-### ۶) مدیریت نقشه‌های آفلاین — هر ۳۱ استان ایران
-- `data/provinces.json` و `data/manifest.json` (در `assets` هم بسته‌بندی شده‌اند) شامل هر ۳۱ استان: `id`، نام فارسی/انگلیسی، `bbox` دقیق (از مرزهای Natural Earth)، حجم واقعی، `SHA-256`، لینک مستقیم GitHub Releases و شمار رکوردهای هر بسته.
-- **کش محلی آفلاین فهرست** (`filesDir/catalog_cache.json`)، دریافت فهرست تازه از `raw.githubusercontent.com` با دکمهٔ به‌روزرسانی، **دانلود جریانی** (`HttpURLConnection` با ریدایرکت و UA اختصاصی) + نوار پیشرفت + فایل موقت `{id}.irnav.part` + **اعتبارسنجی SHA-256 و حجم** + انتقال اتمیک، **لغو دانلود**، **حذف** و نمایش فضای مصرف‌شده (`ProvinceStore.kt`, `ProvinceDownloader.kt`, `ProvincePanel.kt`).
-- خطاهای شبکه به فارسی («اتصال اینترنت برقرار نیست»، «زمان اتصال تمام شد»...) نشان داده می‌شوند.
-- اگر نقشه‌ای نصب نباشد، **بستهٔ نمونهٔ واقعی تهران** (`assets/sample-tehran.irnav`، ۰٫۸ مگابایت، مرکز تهران با خیابان‌ها، پارک‌ها، ۱۵۴ دست‌انداز و ۱۶۵ دوربین سرعت) بارگذاری می‌شود تا اپ بدون خطا کار کند.
-
-### ۷) پایداری و ابزارها
-- **ثبت‌کنندهٔ خطای آفلاین** (`CrashLogger.kt` + `CrashReport.kt`): نوشتن در `filesDir/last_crash.txt` و دیالوگ «گزارش خطای قبلی» در اجرای بعد + پاک‌کردن از تنظیمات.
-- **تنظیمات:** حالت نمایش، تم، «حالت نمایشی بدون GPS» (نمایش مرکز استان برای آزمایش)، به‌روزرسانی فهرست، مدیریت نقاط دستی، گزارش خطا، درباره.
-- **پاک‌سازی پیش از بیلد** (`clean` + حذف کش Gradle) و **اسکن dex** (`tools/scan_dex.py`): نبود ارجاع آویزان داخلی + بررسی همهٔ ۲۳۱ عضو فریم‌ورک اندروید مورد استفاده در برابر `android.jar` اندروید 8.1 (API 27).
-
----
-
-## ساختار پروژه
+## معماری
 
 ```
-iran-nav/
+iran-nav-v2/
 ├─ app/src/main/
-│  ├─ java/ir/mahdi/irannav/
-│  │  ├─ MainActivity.kt          # UI برنامه‌ای، GPS، GnssStatus، چیدمان هارک/پیکل
-│  │  ├─ core/                    # منطق خالص و تست‌پذیر (بدون Android)
-│  │  │  ├─ IrnavFormat.kt        #   کدک بستهٔ .irnav + کدک GZIP/باینری
-│  │  │  ├─ ProvinceCatalog.kt    #   پارس/اعتبارسنجی provinces.json و manifest.json
-│  │  │  ├─ ProvinceStore.kt      #   نصب/حذف/SHA-256/کش فهرست
-│  │  │  ├─ ProvinceDownloader.kt #   دانلود جریانی با ریدایرکت
-│  │  │  ├─ HazardAlert.kt        #   هشدار نزدیک‌شدن دست‌انداز/دوربین
-│  │  │  ├─ ManualPointStore.kt   #   ذخیرهٔ محلی نقاط ثبت سریع
-│  │  │  ├─ SpeedSmoother.kt / SpeedGauge.kt
-│  │  │  ├─ MapProjection.kt / MapQuery.kt / Geo.kt
-│  │  │  ├─ LayoutMode.kt / ThemeLogic.kt
-│  │  │  └─ PersianFormat.kt / Json.kt / CrashReport.kt / CrashLogger.kt
-│  │  └─ ui/                      # VectorMapView رندرر ۲٫۵بعدی، SpeedGaugeView، ProvincePanel، SettingsPanel، QuickRecordDialog، IconDrawer
-│  ├─ res/font/                   # وزیرمتن Regular/Bold (داخلی)
-│  └─ assets/                     # provinces.json، manifest.json، sample-tehran.irnav
-├─ app/src/test/                  # ۵۲ تست JUnit
-├─ data/provinces.json، manifest.json
-├─ tools/build_provinces.py       # خط تولید بسته‌های .irnav از Geofabrik ایران
-├─ tools/scan_dex.py + ApiCheck.java + verify_apk.sh
-├─ .github/workflows/build-provinces.yml
-├─ previews/                      # ۶ پیش‌نمایش نهایی + منبع HTML/اسکریپت
-└─ build/iran-nav-v1.0.0.apk
+│  ├─ AndroidManifest.xml            سه مجوز: FINE/COARSE_LOCATION + INTERNET
+│  ├─ assets/
+│  │  ├─ maps/tehran-sample.mbtiles  کاشی‌های برداری واقعی (MVT v2 در SQLite)
+│  │  ├─ glyphs/Vazirmatn-Regular/   گلیف‌پک PBF آفلاین (۲۴px SDF، همان الگوریتم fontnik)
+│  │  ├─ glyphs/Vazirmatn-Bold/      شامل ۱۴۱ گلیف اشکال نمایشی عربی FE70–FEFF برای اتصال حروف
+│  │  └─ sprites/sprite.{json,png}   آیکن‌های وکتور دوربین، دست‌انداز، نقاط شاخص (+@2x)
+│  └─ java/ir/mahdi/irannav/
+│     ├─ MainActivity.kt             MapView، HUD شیشه‌ای، دوربین ۲بعدی/۳بعدی، GPS، هشدارها
+│     ├─ MapAssets.kt                نصب MBTiles/گلیف/اسپرایت از APK به filesDir و خواندن متادیتا
+│     ├─ theme/Theme.kt              ۳ تم کامل (شبانهٔ اُپال، دودی-بنفش کهربایی، روزانهٔ مروارید)
+│     ├─ theme/StyleBuilder.kt       ساخت استایل MapLibre v8 با ۴۳ لایه از روی پالت تم
+│     ├─ ui/SpeedometerView.kt       سرعت‌سنج دایره‌ای شیشه‌ای با ارقام فارسی وزیرمتن
+│     └─ core/                       PersianFormat، SpeedSmoother، ManualPointStore، Geo، Json
+├─ tools/
+│  ├─ build_mbtiles.py               خط تولید MVT/MBTiles از PBF (pyosmium + mapbox-vector-tile)
+│  ├─ build_glyphs.py                ساخت گلیف‌پک PBF از TTF (FreeType + SDF، بدون اینترنت)
+│  ├─ build_sprites.py               ساخت اسپرایت‌شیت MapLibre با Pillow
+│  └─ preview_mbtiles.py             پیش‌نمایش تصویری از محتوای واقعی .mbtiles
+├─ data/provinces.json               bbox ۳۱ استان (برای گردش‌کار ساخت کاشی استان‌ها)
+└─ .github/workflows/build-provinces-mbtiles.yml   ساخت خودکار MBTiles همهٔ استان‌ها
 ```
+
+### استایل MapLibre (`theme/StyleBuilder.kt`)
+
+- **`fill`** — پس‌زمینه، پهنه‌های شهری (`landuse`)، پارک‌ها و فضای سبز (`park`)، پهنه‌های آبی (`water`)
+- **`fill-extrusion`** — ساختمان‌های سه‌بعدی با `render_height` واقعی (از `height` یا `building:levels`؛
+  در نبود برچسب، ارتفاع پیش‌فرض کوچکِ ۳٫۶ تا ۵٫۷ متری) و گرادیان عمودی + رنگ‌بندی سه‌پله‌ای ارتفاع
+- **`line`** — شبکهٔ راه **دوپاسه** (حاشیهٔ تیرهٔ `road-casing-*` + بدنهٔ `road-fill-*`) برای ۱۱ کلاس راه،
+  همه با `line-cap: round` و `line-join: round`؛ **هیچ خط‌چینی روی کوچه‌ها نیست**
+  (`line-dasharray` فقط روی ریل). خط گرم کهربایی (`highway-accent`) روی بزرگراه‌ها و شاهراه‌ها
+- **`symbol`** — برچسب خیابان‌ها با `symbol-placement: line`، `text-allow-overlap: false` و
+  `text-rotation-alignment: map` (تداخل را خود MapLibre حل می‌کند)، نام محله/شهر، آیکن و نام نقاط شاخص،
+  آیکن وکتور دوربین سرعت و دست‌انداز، و نقاط «ثبت سریع» کاربر
+- **`circle`** — نشان موقعیت کاربر (هالهٔ نرم + مرکز سفید با حلقهٔ کهربایی) و دایرهٔ دقت GPS
+- برچسب‌های فارسی با فونت `Vazirmatn-Regular/Bold` از **گلیف‌پک آفلاین** رندر می‌شوند. MapLibre Native
+  خودش شکل‌دهی عربی/فارسی را انجام می‌دهد
+  ([`applyArabicShaping` در `symbol_layout.cpp`](https://github.com/maplibre/maplibre-native/blob/main/src/mln/layout/symbol_layout.cpp))
+  و گلیف را با کدپوینت اشکال نمایشی `U+FE70..U+FEFF` می‌خواهد؛ برای همین `tools/build_glyphs.py`
+  همهٔ بازه‌های ۲۵۶تایی فونت وزیرمتن (از جمله ۶۵۰۲۴–۶۵۲۷۹ که ۱۴۱ گلیف نمایشی دارد) را با همان
+  الگوریتم SDF فونت‌نیک (اندازهٔ ۲۴، حاشیهٔ ۳، `cutoff=0.25`) تولید می‌کند.
+
+### دوربین هوشمند ۲بعدی / ۳بعدی
+
+- **حالت مرور (پیش‌فرض گوشی):** دوربین کامل **۲بعدی از بالا** (`tilt = 0°`، `bearing = 0°`)؛ حرکت، زوم و
+  چرخش آزاد کاربر فعال است.
+- **حالت رانندگی / سه‌بعدی:** با دکمهٔ «حالت رانندگی» (پایین صفحه) یا دکمهٔ لایهٔ سه‌بعدی بالای صفحه،
+  انیمیشن نرم `animateCamera` به `tilt = 52°`، چرخش با جهت حرکت (`bearing`) و زوم ~۱۶٫۳؛ سپس هر
+  ثانیه/هر قفل GPS با سرعت‌سنج هم‌گام می‌شود. در این حالت `fill-extrusion` ساختمان‌ها حجم سه‌بعدی
+  می‌گیرند.
+- **چیدمان افقی خودرو (۱۰۲۴×۶۰۰):** به‌صورت پیش‌فرض سه‌بعدی/رانندگی است؛ دکمه‌های لمسی درشت کنار
+  (حالت رانندگی ۱۹۰×۵۸dp)، سرعت‌سنج ۱۴۶dp، بنر هشدار درشت‌تر و متن خیابان بزرگ‌تر.
+
+### تم‌ها (قابل تغییر از تنظیمات)
+
+آیکن چرخ‌دندهٔ بالا-چپ → «تنظیمات و تم نقشه». انتخاب هر تم، استایل MapLibre را بلافاصله بازسازی می‌کند
+(رنگ‌های HUD هم هم‌زمان عوض می‌شوند) و در `SharedPreferences` ذخیره می‌شود.
+
+1. **شبانهٔ اُپال** (پیش‌فرض) — سرمه‌ای-بنفش عمیق `#12101A`، بلوک‌ها `#1B1827`، ساختمان‌ها از `#2C2540`
+   تا `#493C66`، پارک‌ها سبز-فیروزه‌ای `#143A33`، آب `#112A44`، بزرگراه‌ها `#6D5B92` با خط کهربایی
+   `#D9944E`، برچسب‌ها کرم گرم `#F3EDE4` با هالهٔ `#120E19`، تأکید کهربایی `#F2AE52`، خطر مرجانی `#E05A5A`.
+2. **دودی-بنفش و کهربایی** — همان پالت اولیهٔ درخواستی (`#17151E`، `#1F1B29`، `#2B2438`، `#1A3430`،
+   `#15243A`، بزرگراه `#463957` + `#C98C47`).
+3. **روزانهٔ مروارید** — تم روشن کاغذی-ماسه‌ای برای روز (بزرگراه‌های ماسه‌ای، پارک‌های سبز تازه،
+   برچسب‌های بنفش تیره روی هالهٔ سفید).
+
+### اجزای رابط کاربری
+
+- **بالای صفحه:** قرص شیشه‌ای «نام خیابان فعلی» (با `queryRenderedFeatures` روی لایه‌های راه؛ اگر GPS
+  نباشد مرکز نقشه) + دو دکمهٔ گرد کوچک: سه‌بعدی/دوبعدی و تنظیمات.
+- **پایین صفحه:** سرعت‌سنج جمع‌وجور دایره‌ای (عدد درشت وزیرمتن با ارقام فارسی، کمان کهربایی، کپشن
+  «محدودیت ۶۰» وقتی `maxspeed` راه در دست است، و «در انتظار ماهواره» پیش از قفل GPS)، دکمهٔ قرصی
+  «حالت رانندگی/نمای دوبعدی»، دکمهٔ گرد کهربایی «ثبت سریع» (انتخاب دوربین سرعت یا دست‌انداز → ذخیره
+  محلی در `manual_points.json` و نمایش فوری روی نقشه و هشدارها).
+- **بنر هشدار:** «دوربین سرعت در ۳۲۰ متری · محدودیت ۶۰» / «دست‌انداز در ۱۸۰ متری» — از نقاط ثبت‌شدهٔ
+  کاربر و همچنین `speed_camera`/`traffic_calming` کاشی‌ها (فیلتر «جلو بودن» با جهت حرکت وقتی سرعت
+  بالای ۵km/h است).
+- **WindowInsets:** لبه‌به‌لبه (`setDecorFitsSystemWindows(false)` روی API 30+ و پرچم‌های قدیمی روی
+  27–29)؛ فاصلهٔ امن پایین/بالا/بریدگی صفحه با `setOnApplyWindowInsetsListener` خوانده و به
+  margin همهٔ اجزا اعمال می‌شود تا هیچ دکمه‌ای مثل قفل ماهواره نصفه بریده نشود.
+- اعتبار داده: «© OpenStreetMap» ریز پایین صفحه؛ داده‌ها از Geofabrik ایران با مجوز ODbL.
 
 ---
 
-## فرمت بستهٔ `.irnav`
+## دادهٔ کاشی نمونه (ساخته‌شده در این محیط)
 
-فایل GZIP با هدر باینری big-endian (نسخهٔ ۱):
-
-| بخش | توضیح |
-|---|---|
-| هدر | `IRNV` (۴ بایت)، نسخه `int32`، `provinceId` و `name` (رشته: `uint16` طول + UTF-8)، bbox چهار `double`، سپس ۵ شمارندهٔ `int32` (راه، پهنه، مکان، دست‌انداز، دوربین) |
-| راه‌ها | `uint8` کلاس (۱ بزرگراه/آزادراه، ۲ اصلی، ۳ فرعی، ۴ محلی، ۵ خدمات/پیاده)، `uint8` یک‌طرفه، نام، نقاط `int32` تعداد + مختصات E6 با دلتا (اول مطلق، بقیه اختلاف) |
-| پهنه‌ها | `uint8` نوع (۱ سبز، ۲ آب)، نام، نقاط |
-| مکان‌ها | نام، `uint8` رتبه (۱ شهر، ۲ شهرک، ۳ روستا)، `lat/lon` E6 |
-| دست‌اندازها | `uint8` نوع (۱ سرعت‌گیر/برآمدگی، ۲ تخت، ۳ لاستیکی، ۴ پیچ، ۵ سایر)، برچسب، `lat/lon` E6 |
-| دوربین‌ها | `uint8` نوع (۱ ثابت، ۲ میانگین، ۳ سیار)، `uint16` محدودیت km/h، نام، `lat/lon` E6 |
-
-خط تولید (`tools/build_provinces.py`) با `pyosmium` فایل `iran-latest.osm.pbf` گِئوفابریک را می‌خواند و در یک پاس: معابر (`highway=*`)، پارک‌ها/پهنه‌های آبی، `place=city|town|village`، `traffic_calming=*` و `highway=speed_camera` (+`maxspeed`) را استخراج، با داگلاس-پوکر ساده‌سازی و بر اساس bbox به استان‌ها نسبت می‌دهد. خروجی واقعی این اجرا روی فایل ۲۳۱ مگابایتی گِئوفابریک (اسنپ‌شات ۲۰۲۶-۱۲-۳۰):
-
-```
-۳۱ استان + نمونهٔ تهران · مجموع ۵۶٫۱ مگابایت
-۱٬۸۴۰٬۶۷۳ راه · ۷٬۶۲۶ دست‌انداز · ۳٬۰۵۶ دوربین سرعت
-بزرگ‌ترین: اصفهان ۵٫۳ مگابایت · کوچک‌ترین: سمنان ۰٫۵ مگابایت
-```
-
-### اجرای دستی خط تولید
+`assets/maps/tehran-sample.mbtiles` با اجرای واقعی خط تولید روی فایل ۲۳۱ مگابایتی
+`iran-latest.osm.pbf` (Geofabrik، اسنپ‌شات ۲۰۲۶-۱۲-۳۰) ساخته شد:
 
 ```bash
-python3 -m pip install osmium
-python3 tools/build_provinces.py --pbf iran-latest.osm.pbf --province all --update-catalog --download
-# یک استان خاص:
-python3 tools/build_provinces.py --pbf iran-latest.osm.pbf --province tehran,qom --update-catalog
+python3 tools/build_mbtiles.py --pbf iran-latest.osm.pbf \
+  --bbox 51.30,35.665,51.49,35.79 \
+  --out app/src/main/assets/maps/tehran-sample.mbtiles \
+  --minzoom 10 --maxzoom 16 --name "تهران — مرکز و شرق"
 ```
 
-### گردش‌کار GitHub Actions
+نتیجهٔ واقعی این اجرا (۷۴ ثانیه استخراج + ۱۵ ثانیه کاشی‌بندی):
 
-`.github/workflows/build-provinces.yml` با `workflow_dispatch` ورودی‌های `province` (مثل `tehran,qom` یا `all`) و `publish_release` را می‌گیرد: نصب `osmium`، دانلود/کش `iran-latest.osm.pbf`، ساخت بسته‌ها، بارگذاری artifact و در صورت `all` + `publish_release` انتشار در ریلیز `provinces-v1` و کامیت کاتالوگ به‌روز. (دانلود Geofabrik در گیت‌هاب‌اکشن‌های عمومی بدون هزینه است؛ در این محیط بسته‌ها به‌صورت محلی ساخته و در همان ریلیز بارگذاری شدند.)
+- **۱٬۷۲۹ کاشی** در زوم ۱۰ تا ۱۶ · **۹٫۹۵ مگابایت** روی دیسک (۸٫۸۶ مگابایت gzip)
+- **۲۷٬۷۲۸ ساختمان** (ردپای واقعی با `render_height`)، **۵۹٬۸۶۷ راه**، **۴٬۳۸۱ پارک/فضای سبز**،
+  **۱٬۷۰۷ پهنهٔ شهری**، **۳۳۱ پهنهٔ آبی**، **۲۶۸ جوی**، **۷۶ ریل**، **۲۸۶ نام محله/شهر**،
+  **۱۵٬۱۹۴ نقطهٔ شاخص نام‌دار**، **۲۳۱ دوربین سرعت** و **۱۷۹ دست‌انداز**
+- محدوده: تهران مرکزی-شرقی شامل **بزرگراه محلاتی، خاوران، مینای شمالی/جنوبی، بزرگراه آیت‌الله سعیدی،
+  ولیعصر، آزادی، امام علی، انقلاب** و حومهٔ نزدیک — همان محدودهٔ اسکرین‌شات‌های کاربر
+- بازبینی روی خود فایل: نام‌های «خاوران»، «بزرگراه محلاتی»، «بزرگراه آیت الله سعیدی»، «دهنوی»،
+  «مینای شمالی/جنوبی» و صدها نام فارسی دیگر در کاشی‌های z16 رمزگشایی شدند و پیش‌نمایش تصویری بالا از
+  همان کاشی‌ها ساخته شد (ساختمان‌ها، کوچه‌ها، پارک‌ها و برچسب‌های فارسی متصل).
 
-**آزمایش واقعی گردش‌کار:** با اجرای آزمایشی برای استان قم (`province=qom`، `publish_release=false`) در [run 53044704669](https://github.com/MohammadMahdiDev/iran-nav-pickle/actions/runs/53044704669) همهٔ گام‌ها در ۱ دقیقه و ۳۳ ثانیه سبز شدند (Checkout، نصب pyosmium، دانلود PBF گِئوفابریک، ساخت بستهٔ `.irnav`، بارگذاری artifact؛ گام‌های انتشار/کامیت طبق شرط عمداً skip شدند).
+### لایه‌های داخل MBTiles
+
+| لایه | نوع | ویژگی‌ها |
+|---|---|---|
+| `landuse` | polygon | `class` = residential/commercial/retail/industrial/education/hospital/institutional/military/construction/cemetery/farmland/green/forest/grass/park/religious |
+| `park` | polygon | `class` = park/garden/forest/grass/pitch/golf/wetland/cemetery/green |
+| `water` | polygon | `class` |
+| `waterway` | line | `class` = river/stream، `name` |
+| `building` | polygon | `render_height`، `render_min_height` (متر، صحیح) |
+| `road` | line | `class` = motorway/trunk/primary/secondary/tertiary/residential/living/pedestrian/service/track/path، `name`, `ref`, `oneway`, `bridge`, `tunnel`, `ramp`, `maxspeed`, `roundabout` |
+| `rail` | line | `class` = rail/transit |
+| `place` | point | `class` = city/town/village/suburb/borough/quarter/neighbourhood/hamlet، `name` |
+| `poi` | point | `class` از fuel/hospital/pharmacy/mosque/restaurant/cafe/school/university/bank/supermarket/shop/metro/bus/park/hotel/attraction/museum/sport/taxi/police/...، `name` |
+| `traffic_calming` | point | `kind` = bump/table/cushion/chicane/other |
+| `speed_camera` | point | `kind=camera`، `maxspeed` |
+
+فایل‌های PB و کاشی‌ها استانداردند: Protobuf MVT v2 (`extent=4096`، حلقه‌های بیرونی ساعتگرد و
+حفره‌ها پادساعتگرد در دستگاه کاشی، gzip) داخل جدول `tiles` با TMS row و متادیتای `metadata`
+(`format=pbf`، `bounds`، `center`، `minzoom/maxzoom`، `json.vector_layers`).
+
+### ابزارهای خط تولید (همه آفلاین، بدون Node/Docker)
+
+- `tools/build_mbtiles.py` — pyosmium (خواندن PBF ایران و کش نودهای bbox) + shapely (برش و ساده‌سازی هر
+  کاشی) + انکودر Protobuf MVT نوشته‌شده در همین فایل (بدون وابستگی به tippecanoe/planetiler که در این
+  محیط نصب نبودند). مولتی‌پالیگون‌های `relation` (پارک/آب/ساختمان) از عضوهای راه مونتاژ می‌شوند.
+- `tools/build_glyphs.py` — FreeType + SDF (NumPy/SciPy/Pillow)؛ ۱۴ فایل بازه در هر وزن، ۷۲۰ کیلوبایت.
+- `tools/build_sprites.py` — ۲۵ آیکن ۴۸px (۱x و ۲x) شامل `speed_camera`، `hazard`، `manual_camera`،
+  `manual_hazard` و ۲۱ آیکن POI.
+- `tools/preview_mbtiles.py` — رمزگشایی MVT با `mapbox-vector-tile` و رسم PNG برای بازبینی محلی.
+
+---
+
+## گردش‌کار گیت‌هاب برای همهٔ ۳۱ استان
+
+`.github/workflows/build-provinces-mbtiles.yml` (فقط `workflow_dispatch`):
+
+- ورودی‌ها: `province` (`all` یا مثل `tehran,qom`)، `minzoom` (۹)، `maxzoom` (۱۵ یا ۱۶)،
+  `publish_release` (بولین)
+- مراحل: نصب `osmium-tool` و `osmium`/`mapbox-vector-tile`/`shapely` → دانلود/کش `iran-latest.osm.pbf`
+  → برای هر استان `osmium extract --strategy complete_ways --bbox ...` و سپس اجرای
+  `python3 tools/build_mbtiles.py` → ساخت کاتالوگ `data/mbtiles_manifest.json` (SHA-256، حجم، bbox)
+  → آپلود artifact → در صورت `all` + `publish_release` انتشار ریلیز `provinces-v2-mbtiles` و کامیت کاتالوگ.
+- **این گردش‌کار در این اجرا روی گیت‌هاب اجرا نشده است** (فقط فایل آن نوشته و از نظر ساختار بررسی شد)؛
+  bbox استان‌ها از `data/provinces.json` خوانده می‌شود.
+
+اجرای دستی محلی:
+
+```bash
+python3 -m pip install osmium mapbox-vector-tile shapely
+python3 tools/build_mbtiles.py --pbf iran-latest.osm.pbf --bbox 51.30,35.665,51.49,35.79 \
+  --out app/src/main/assets/maps/tehran-sample.mbtiles --minzoom 10 --maxzoom 16 --name "تهران"
+```
 
 ---
 
@@ -157,28 +200,39 @@ python3 tools/build_provinces.py --pbf iran-latest.osm.pbf --province tehran,qom
 
 ```bash
 export JAVA_HOME=/path/to/jdk17
-./gradlew clean testReleaseUnitTest assembleRelease
-cp app/build/outputs/apk/release/app-release.apk build/iran-nav-v1.0.0.apk
-
-# بررسی امضا/badging/مجوزها + اسکن dex در برابر android.jar اندروید 8.1
-ANDROID_JAR=/path/to/android-27/android.jar tools/verify_apk.sh build/iran-nav-v1.0.0.apk
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :app:testReleaseUnitTest :app:assembleRelease
+cp app/build/outputs/apk/release/app-release.apk build/iran-nav-v2.0.0.apk
 ```
 
-نتیجهٔ این اجرا:
-- **۵۲ تست JUnit موفق**: ۳۱ استان و اعتبارسنجی کاتالوگ، پارس `manifest.json`، SHA-256 (بردار شناخته‌شده)، چرخهٔ وضعیت دانلود/نصب/حذف، رد فایل خراب/کم‌حجم، کش فهرست، ذخیره و ماندگاری نقاط دستی، هشدار نزدیک‌شدن دست‌انداز/دوربین (جلو/عقب، آستانه‌ها، ترتیب، ثبت دستی)، `SpeedSmoother` (۱۳ تست)، `SpeedGauge` (۶ تست، همهٔ اعداد ۰..۲۴۰)، `IrnavCodec` رفت‌وبرگشت و بستهٔ واقعی نمونه، `MapProjection`، `Geo`، `MapQuery`، `LayoutMode` (خودرو/گوشی)، `ThemeLogic` (شب/روز/خودکار و رنگ‌های هارک/پیکل)، `CrashReport`.
-- **APK:** ۱٫۷۴ مگابایت (شامل نمونهٔ تهران)، `ir.mahdi.irannav`، `versionName=1.0.0` (`versionCode=10000`)، `minSdk=27`، `targetSdk=34`، امضاشده با کلید debug به روش **APK Signature Scheme v2** (`apksigner verify` → Verifies).
-- **مجوزهای APK:** دقیقاً سه مجوز `ACCESS_FINE_LOCATION`، `ACCESS_COARSE_LOCATION`، `INTERNET`.
-- **اسکن dex:** ۱٬۲۵۴ کلاس، ۱۱٬۵۹۴ متد؛ هیچ ارجاع آویزان داخلی و هیچ متد/کلاس API بالاتر از ۲۷ پیدا نشد (۲۳۱ عضو فریم‌ورک بررسی شد).
+نتیجهٔ اجرای واقعی در این محیط:
+
+- **تست‌های JUnit:** همه موفق — `StyleBuilderTest` برای هر سه تم استایل MapLibre را می‌سازد و صحت
+  ساختاری ۴۳ لایه و عبارت‌های `interpolate`/`match`/`get`، وجود `fill-extrusion`، `line-cap: round`،
+  `symbol-placement: line` و نبود `line-dasharray` روی خیابان‌ها را بررسی می‌کند؛ به‌علاوه تست ارقام
+  فارسی و ماندگاری «ثبت سریع».
+- **APK:** `ir.mahdi.irannav` · `versionCode=20000` · `versionName=2.0.0` · `minSdk=27` · `targetSdk=34`
+  · امضاشده با کلید debug (APK Signature Scheme v2) · شامل فقط `libmaplibre.so` برای
+  `arm64-v8a` (≈۱۱٫۶MB) و `armeabi-v7a` (≈۸٫۴MB) · **حجم ≈ ۳۳ مگابایت** (شامل MBTiles نمونه، گلیف‌پک و اسپرایت).
+- **مجوزها:** `ACCESS_FINE_LOCATION`، `ACCESS_COARSE_LOCATION`، `INTERNET` (مجوزهای
+  `ACCESS_NETWORK_STATE`/`ACCESS_WIFI_STATE`/`WAKE_LOCK` که MapLibre SDK اضافه می‌کند با
+  `tools:node="remove"` حذف شده‌اند؛ مجوز داخلی `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` از
+  کتابخانهٔ androidx باقی می‌ماند که به کاربر مربوط نیست).
 
 ---
 
-## فاز ۲ (برنامهٔ بعدی)
+## محدودیت‌ها و چیزهایی که آزمایش نشده‌اند (صادقانه)
 
-- **مسیریابی نوبت‌به‌نوبت کاملاً آفلاین** با موتور GraphHopper (یا Valhalla) روی دادهٔ OSM استان‌ها: مسیر طلایی، کارت راهنمای بزرگ بالای صفحه («۲۵۰ متر دیگر به راست بپیچید | خیابان ولیعصر»)، نوار هشدار زیرش، نوار پایین با اعداد `#F4F0EA` و دکمهٔ قرمز-مرجانی «پایان مسیر» — طرح بصری آن در `previews/preview-3-active-route.png` آماده و تأیید شده است.
-- **جستجوی پیشرفتهٔ POI** (جاذبه‌ها، پمپ بنزین، داروخانه، رستوران...) به‌صورت آفلاین روی بسته‌های استان.
-- به‌روزرسانی افزایشی بسته‌ها و نمایش «به‌روزرسانی موجود» (زیرساخت مقایسهٔ حجم/SHA در `ProvincePanel` از قبل دیده شده است).
-- مسیریابی صوتی فارسی آفلاین و پشتیبانی از صفحه‌های خودرویی با کنتراست بالا.
-
-## اعتبار داده‌ها
-
-داده‌های نقشه از **OpenStreetMap** و استخراج **Geofabrik** (`download.geofabrik.de/asia/iran`) با مجوز **ODbL** گرفته شده‌اند؛ در رابط برنامه نیز «داده‌های نقشه © اوپن‌استریت‌مپ» نمایش داده می‌شود. این پروژه هیچ داده‌ای از کاربر جمع‌آوری یا ارسال نمی‌کند و کاملاً آفلاین کار می‌کند؛ اینترنت فقط برای دریافت فهرست و بسته‌های استان از مخزن عمومی همین گیت‌هاب استفاده می‌شود.
+- **روی هیچ گوشی یا شبیه‌ساز واقعی اجرا و تست نشده است.** در این محیط دستگاه اندرویدی/امولاتور با
+  GPU در دسترس نبود؛ بنابراین رندر واقعی OpenGL، لمس/چرخش، قفل GPS، سرعت‌سنج زنده و چیدمان نهایی
+  روی Honor X9b یا مانیتور خودرو باید توسط کاربر آزمایش شود.
+- **بازبینی تصویری فقط از خود دادهٔ MVT** (با `tools/preview_mbtiles.py`) انجام شد؛ ظاهر نهایی
+  استایل در MapLibre Native (ضخامت واقعی خطوط، halo برچسب‌ها، fill-extrusion، برش viewport و رفتار
+  برخورد برچسب‌ها) روی GPU دیده نشد. ساختار استایل و تطابق نام گلیف‌ها/اسپرایت‌ها/URLها به‌صورت
+  ایستا بررسی شد.
+- **پوشش ساختمان‌ها در OSM تهران ناکامل است**؛ در محله‌های مرکزی و شرق تهران نسبت به اسکرین‌شات‌های
+  گوگل‌مپ/نشان خلوت‌تر است، چون فقط دادهٔ واقعی OSM ترسیم شده و چیزی اضافه نشده است.
+- **در این نسخه پنل دانلود استان‌ها در برنامه نیست**؛ فقط بستهٔ نمونهٔ تهران داخل APK است و کارکرد
+  کامل آفلاین در همان محدوده دیده می‌شود. گردش‌کار ساخت MBTiles بقیهٔ استان‌ها آماده است ولی اجرا
+  نشده و UI دانلود/تعویض بسته در نسخهٔ بعدی اضافه می‌شود.
+- مسیریابی نوبت‌به‌نوبت و جستجو هنوز پیاده نشده‌اند (در نقشهٔ راه نسخهٔ بعد).

@@ -9,11 +9,10 @@ local.properties
 *.iml
 captures/
 
-# بسته‌های خام OSM و خروجی خط تولید (روی GitHub Releases منتشر می‌شوند)
+# بسته‌های خام OSM و خروجی کارخانهٔ کاشی (در GitHub Releases منتشر می‌شوند)
 iran-latest.osm.pbf
 packages/
-*.spool
+.work/
+*.spart
 *.part
-
-# پوشهٔ زائد ابزار اندروید در این محیط
-?/
+*.stats.json

@@ -2,7 +2,6 @@
 <resources>
     <style name="IranNavTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/iran_nav_bg</item>
-        <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:colorAccent">@color/iran_nav_gold</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

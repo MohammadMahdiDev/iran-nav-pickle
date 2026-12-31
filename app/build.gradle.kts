@@ -3,8 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val verName = "1.0.0"
-
 android {
     namespace = "ir.mahdi.irannav"
     compileSdk = 35
@@ -13,14 +11,17 @@ android {
         applicationId = "ir.mahdi.irannav"
         minSdk = 27
         targetSdk = 34
-        versionCode = 10000
-        versionName = verName
+        versionCode = 20000
+        versionName = "2.0.0"
         vectorDrawables { useSupportLibrary = false }
+        ndk {
+            // Honor X9b (arm64-v8a) و مانیتور خودرو FYT UIS8141E (armeabi-v7a)
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
         getByName("debug") {
-            // مسیر صریح کلید debug (در این محیط user.home گِرِدل به‌درستی ست نمی‌شود)
             val ks = File(System.getenv("HOME") ?: System.getProperty("user.home") ?: ".", ".android/debug.keystore")
             if (ks.isFile) storeFile = ks
         }
@@ -28,7 +29,6 @@ android {
 
     buildTypes {
         release {
-            // امضای debug برای نصب مستقیم روی گوشی و مانیتور خودرو (بدون keystore انتشار)
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             isShrinkResources = false
@@ -55,5 +55,7 @@ android {
 }
 
 dependencies {
+    implementation("org.maplibre.gl:android-sdk:11.11.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

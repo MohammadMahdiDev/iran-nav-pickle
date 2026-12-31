@@ -1,0 +1,177 @@
+{
+"speed_camera": {
+"x": 0,
+"y": 0,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"hazard": {
+"x": 48,
+"y": 0,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"manual_camera": {
+"x": 96,
+"y": 0,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"manual_hazard": {
+"x": 144,
+"y": 0,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_fuel": {
+"x": 192,
+"y": 0,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_hospital": {
+"x": 0,
+"y": 48,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_pharmacy": {
+"x": 48,
+"y": 48,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_mosque": {
+"x": 96,
+"y": 48,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_restaurant": {
+"x": 144,
+"y": 48,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_cafe": {
+"x": 192,
+"y": 48,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_school": {
+"x": 0,
+"y": 96,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_university": {
+"x": 48,
+"y": 96,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_bank": {
+"x": 96,
+"y": 96,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_supermarket": {
+"x": 144,
+"y": 96,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_shop": {
+"x": 192,
+"y": 96,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_metro": {
+"x": 0,
+"y": 144,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_bus": {
+"x": 48,
+"y": 144,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_park": {
+"x": 96,
+"y": 144,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_hotel": {
+"x": 144,
+"y": 144,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_attraction": {
+"x": 192,
+"y": 144,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_museum": {
+"x": 0,
+"y": 192,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_sport": {
+"x": 48,
+"y": 192,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_taxi": {
+"x": 96,
+"y": 192,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_police": {
+"x": 144,
+"y": 192,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+},
+"poi_default": {
+"x": 192,
+"y": 192,
+"width": 48,
+"height": 48,
+"pixelRatio": 1
+}
+}

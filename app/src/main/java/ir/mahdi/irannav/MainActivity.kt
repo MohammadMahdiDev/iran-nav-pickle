@@ -8,1063 +8,977 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.PointF
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import ir.mahdi.irannav.core.Camera
-import ir.mahdi.irannav.core.CrashLogger
-import ir.mahdi.irannav.core.DisplayMode
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.OnMapReadyCallback
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
 import ir.mahdi.irannav.core.Geo
-import ir.mahdi.irannav.core.Hazard
-import ir.mahdi.irannav.core.HazardAlert
-import ir.mahdi.irannav.core.HazardWarning
-import ir.mahdi.irannav.core.IrnavCodec
-import ir.mahdi.irannav.core.IrnavMap
-import ir.mahdi.irannav.core.LayoutKind
-import ir.mahdi.irannav.core.LayoutMode
-import ir.mahdi.irannav.core.LayoutSpec
-import ir.mahdi.irannav.core.MapQuery
+import ir.mahdi.irannav.core.MANUAL_KIND_CAMERA
+import ir.mahdi.irannav.core.MANUAL_KIND_HAZARD
+import ir.mahdi.irannav.core.ManualPoint
 import ir.mahdi.irannav.core.ManualPointStore
 import ir.mahdi.irannav.core.PersianFormat
-import ir.mahdi.irannav.core.ProvinceCatalog
-import ir.mahdi.irannav.core.ProvinceDownloader
-import ir.mahdi.irannav.core.ProvinceInfo
-import ir.mahdi.irannav.core.ProvinceStatus
-import ir.mahdi.irannav.core.ProvinceStore
 import ir.mahdi.irannav.core.SpeedSmoother
-import ir.mahdi.irannav.core.ThemeKind
-import ir.mahdi.irannav.core.ThemeLogic
-import ir.mahdi.irannav.core.ThemeMode
-import ir.mahdi.irannav.core.ThemePalette
-import ir.mahdi.irannav.ui.IconDrawer
-import ir.mahdi.irannav.ui.IconView
-import ir.mahdi.irannav.ui.ProvincePanel
-import ir.mahdi.irannav.ui.QuickRecordDialog
-import ir.mahdi.irannav.ui.SettingsPanel
-import ir.mahdi.irannav.ui.SpeedGaugeView
-import ir.mahdi.irannav.ui.UiKit
-import ir.mahdi.irannav.ui.VectorMapView
+import ir.mahdi.irannav.theme.MapTheme
+import ir.mahdi.irannav.theme.StyleBuilder
+import ir.mahdi.irannav.theme.Themes
+import ir.mahdi.irannav.ui.SpeedometerView
 import java.io.File
-import java.util.Calendar
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.hypot
-
-class DownloadState(val cancelled: AtomicBoolean = AtomicBoolean(false)) {
-    @Volatile var done: Long = 0L
-    @Volatile var total: Long = 0L
-    @Volatile var error: String? = null
-}
+import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
 
-    lateinit var prefs: SharedPreferences
-    lateinit var provinceStore: ProvinceStore
-    lateinit var manualStore: ManualPointStore
+    private lateinit var prefs: SharedPreferences
+    private lateinit var assets: MapAssets
+    private lateinit var manualStore: ManualPointStore
+    private var mapInfo: MapAssets.MapInfo? = null
 
-    var catalog: List<ProvinceInfo> = emptyList()
-    var manifestBaseUrl: String = ProvinceCatalog.RELEASE_BASE
-    var currentMap: IrnavMap? = null
-    var activeMapId: String? = null
-    var sampleMap: IrnavMap? = null
+    private lateinit var mapView: MapView
+    private var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var styleLoaded = false
 
-    var mapView: VectorMapView? = null
-    var gaugeView: SpeedGaugeView? = null
-
-    var palette: ThemePalette = ThemeLogic.NIGHT
-    var layoutKind: LayoutKind = LayoutKind.CAR
-    var spec: LayoutSpec = LayoutMode.spec(LayoutKind.CAR)
-
-    var posLat: Double = 35.7430
-    var posLon: Double = 51.3866
-    var headingDeg: Double = 0.0
-    var hasGpsFix: Boolean = false
-    var speedSmooth: Double = 0.0
-    var demoMode: Boolean = false
+    private var theme: MapTheme = Themes.MIDNIGHT_OPAL
+    private var drivingMode = false
+    private var landscape = false
 
     private val smoother = SpeedSmoother()
-    private var prevLoc: Location? = null
+    private var lastLocation: Location? = null
+    private var hasFix = false
+    private var headingDeg = 0.0
+    private var speedKmh = 0.0
+    private var currentLimit = 0
+    private var currentStreet = ""
     private var locationListening = false
+    private var lastFollowMs = 0L
 
-    val downloading = HashMap<String, DownloadState>()
-    var activePanel: View? = null
-    var provincePanel: ProvincePanel? = null
-    var settingsPanel: SettingsPanel? = null
+    // —— ویوها
+    private lateinit var root: FrameLayout
+    private lateinit var overlay: FrameLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var pill: LinearLayout
+    private lateinit var streetTitle: TextView
+    private lateinit var streetCaption: TextView
+    private lateinit var modeButton: FrameLayout
+    private lateinit var settingsButton: FrameLayout
+    private lateinit var alertBanner: LinearLayout
+    private lateinit var alertText: TextView
+    private lateinit var gauge: SpeedometerView
+    private lateinit var driveButton: LinearLayout
+    private lateinit var driveButtonIcon: ImageView
+    private lateinit var driveButtonText: TextView
+    private lateinit var recordWrap: LinearLayout
+    private lateinit var recordButton: FrameLayout
+    private lateinit var attribution: TextView
+    private var settingsOverlay: View? = null
 
-    private var root: FrameLayout? = null
-    private var gpsPillText: TextView? = null
-    private var satPillText: TextView? = null
-    private var streetPillText: TextView? = null
-    private var limitBadgeText: TextView? = null
-    private var clockPillText: TextView? = null
-    private var warningBox: LinearLayout? = null
-    private var pitchButtonLabel: TextView? = null
-    private var attributionText: TextView? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private var topInset = 0
+    private var bottomInset = 0
+    private var sideInset = 0
+    private var lastAlertRefresh = 0L
 
-    var satCount: Int = 0
-    var currentStreet: String = "خیابان ولیعصر"
-    var currentLimit: Int = 60
+    private val locationListener = LocationListener { loc -> onNewLocation(loc) }
 
-    private val uiHandler = Handler(Looper.getMainLooper())
-    private val clockRunnable = object : Runnable {
-        override fun run() {
-            updateClockAndTheme()
-            uiHandler.postDelayed(this, 20_000L)
-        }
-    }
+    private val roadLayerIds = arrayOf(
+        "road-fill-motorway", "road-fill-trunk", "road-fill-primary", "road-fill-secondary",
+        "road-fill-tertiary", "road-fill-residential", "road-fill-living",
+        "road-fill-pedestrian", "road-fill-service", "road-fill-track", "road-fill-path"
+    )
+    private val classPriority = listOf(
+        "motorway", "trunk", "primary", "secondary", "tertiary",
+        "residential", "living", "pedestrian", "service", "track", "path"
+    )
 
-    private val locListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) = handleLocation(location)
-        @Deprecated("Deprecated in Java")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-        override fun onProviderEnabled(provider: String) {}
-        override fun onProviderDisabled(provider: String) {}
-    }
-
-    private val gnssCallback = object : GnssStatus.Callback() {
-        override fun onSatelliteStatusChanged(status: GnssStatus) {
-            var used = 0
-            try {
-                for (i in 0 until status.satelliteCount) {
-                    if (status.usedInFix(i)) used++
-                }
-            } catch (_: Throwable) {
-            }
-            if (used != satCount) {
-                satCount = used
-                runOnUiThread { if (hasGpsFix) satPillText?.text = satPillLabel() }
-            }
-        }
-    }
+    // ---------------------------------------------------------------- lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        CrashLogger.install(this)
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        applyImmersive()
-        prefs = getSharedPreferences("iran_nav_prefs", MODE_PRIVATE)
-        provinceStore = ProvinceStore(filesDir)
+        prefs = getSharedPreferences("irannav_v2", MODE_PRIVATE)
+        theme = Themes.byId(prefs.getString("theme_id", null))
+        landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        drivingMode = if (prefs.contains("driving_mode")) prefs.getBoolean("driving_mode", false) else landscape
+        assets = MapAssets(this)
+        mapInfo = assets.ensureInstalled()
         manualStore = ManualPointStore(File(filesDir, "manual_points.json"))
-        demoMode = prefs.getBoolean("demo_mode", false)
-        loadCatalog()
-        computeLayoutAndTheme()
-        buildUi()
-        applyInitialPosition()
-        uiHandler.post(clockRunnable)
-        if (hasLocationPermission()) startLocation() else requestPermissions(
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION
-        )
-        showCrashDialogIfAny()
-    }
 
-    private fun applyImmersive() {
-        try {
+        MapLibre.getInstance(applicationContext)
+
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                     View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-        } catch (_: Throwable) {
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        buildUi()
+        setContentView(root)
+        applyInsetsListener()
+        applyThemeToUi()
+
+        mapView.onCreate(savedInstanceState)
+        mapView.getMapAsync(object : OnMapReadyCallback {
+            override fun onMapReady(mapLibreMap: MapLibreMap) {
+                map = mapLibreMap
+                loadStyle()
+                mapLibreMap.addOnCameraIdleListener { updateStreetAndAlerts() }
+            }
+        })
+
+        if (hasLocationPermission()) startLocation() else requestPermissions(
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 42
+        )
     }
 
-    override fun onResume() {
-        super.onResume()
-        applyImmersive()
-        // اگر پنلی هنگام ری‌استارت باز مانده بود، وضعیت را تازه کنیم
-        if (hasLocationPermission() && !locationListening) startLocation()
-        updateStatusUi()
-    }
-
-    override fun onDestroy() {
-        uiHandler.removeCallbacks(clockRunnable)
-        try {
-            val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            lm?.unregisterGnssStatusCallback(gnssCallback)
-        } catch (_: Throwable) {
-        }
-        stopLocation()
-        for (st in downloading.values) st.cancelled.set(true)
-        super.onDestroy()
-    }
+    override fun onStart() { super.onStart(); mapView.onStart() }
+    override fun onResume() { super.onResume(); mapView.onResume(); if (hasLocationPermission()) startLocation() }
+    override fun onPause() { super.onPause(); mapView.onPause() }
+    override fun onStop() { super.onStop(); mapView.onStop() }
+    override fun onDestroy() { stopLocation(); mapView.onDestroy(); super.onDestroy() }
+    override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        computeLayoutAndTheme()
-        buildUi()
+        recreate()
     }
 
-    // ------------------------------------------------------------ مجوز و GPS
     private fun hasLocationPermission(): Boolean =
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_LOCATION) {
-            if (hasLocationPermission()) {
-                startLocation()
-            } else {
-                hasGpsFix = false
-                updateStatusUi()
-                Toast.makeText(this, "مجوز مکان داده نشد؛ نقشه در حالت نمایشی کار می‌کند", Toast.LENGTH_LONG).show()
-            }
+        if (requestCode == 42 && hasLocationPermission()) startLocation()
+    }
+
+    // ---------------------------------------------------------------- MapLibre style
+
+    private fun buildStyleJson(): String {
+        val info = mapInfo ?: assets.ensureInstalled()
+        return StyleBuilder.build(
+            theme = theme,
+            mbtilesUrl = info.mbtilesUrl,
+            glyphsUrl = assets.glyphsUrl,
+            spriteUrl = assets.spriteUrl,
+            bounds = info.bounds,
+            centerLon = info.centerLon,
+            centerLat = info.centerLat
+        )
+    }
+
+    private fun loadStyle() {
+        val m = map ?: return
+        styleLoaded = false
+        m.setStyle(Style.Builder().fromJson(buildStyleJson())) { loaded ->
+            style = loaded
+            styleLoaded = true
+            pushManualPoints()
+            pushUserLocation()
+            positionInitialCamera()
+            updateStreetAndAlerts()
         }
     }
+
+    private fun positionInitialCamera() {
+        val m = map ?: return
+        val info = mapInfo ?: return
+        val target = lastLocation?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(info.centerLat, info.centerLon)
+        val pos = if (drivingMode) {
+            CameraPosition.Builder().target(target).zoom(16.2).tilt(52.0).bearing(headingDeg).build()
+        } else {
+            CameraPosition.Builder().target(target).zoom(14.2).tilt(0.0).bearing(0.0).build()
+        }
+        m.moveCamera(CameraUpdateFactory.newCameraPosition(pos))
+    }
+
+    private fun pushUserLocation() {
+        if (!styleLoaded) return
+        val loc = lastLocation
+        val features = JSONArray()
+        if (loc != null) {
+            val f = JSONObject()
+            f.put("type", "Feature")
+            f.put("geometry", JSONObject()
+                .put("type", "Point")
+                .put("coordinates", JSONArray().put(loc.longitude).put(loc.latitude)))
+            f.put("properties", JSONObject().put("accuracy", if (loc.hasAccuracy()) loc.accuracy.toDouble() else 15.0))
+            features.put(f)
+        }
+        val fc = JSONObject().put("type", "FeatureCollection").put("features", features)
+        style?.getSourceAs<GeoJsonSource>("user")?.setGeoJson(fc.toString())
+    }
+
+    private fun pushManualPoints() {
+        if (!styleLoaded) return
+        val features = JSONArray()
+        for (p in manualStore.all()) {
+            val f = JSONObject()
+            f.put("type", "Feature")
+            f.put("geometry", JSONObject()
+                .put("type", "Point")
+                .put("coordinates", JSONArray().put(p.lon).put(p.lat)))
+            val props = JSONObject()
+            props.put("id", p.id)
+            props.put("kind", if (p.kind == MANUAL_KIND_CAMERA) "camera" else "hazard")
+            f.put("properties", props)
+            features.put(f)
+        }
+        val fc = JSONObject().put("type", "FeatureCollection").put("features", features)
+        style?.getSourceAs<GeoJsonSource>("manual")?.setGeoJson(fc.toString())
+    }
+
+    // ---------------------------------------------------------------- location
 
     private fun startLocation() {
         if (locationListening) return
         val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        locationListening = true
         try {
-            var best: Location? = null
-            for (provider in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
-                val enabled = try { lm.isProviderEnabled(provider) } catch (_: Throwable) { false }
-                if (enabled) {
-                    try {
-                        lm.requestLocationUpdates(provider, 1000L, 0f, locListener)
-                        locationListening = true
-                    } catch (_: Throwable) {
-                    }
-                    try {
-                        val last = lm.getLastKnownLocation(provider)
-                        if (last != null && (best == null || last.time > best.time)) best = last
-                    } catch (_: Throwable) {
-                    }
-                }
-            }
-            try {
-                lm.registerGnssStatusCallback(gnssCallback, Handler(Looper.getMainLooper()))
-            } catch (_: Throwable) {
-            }
-            if (best != null) {
-                val age = System.currentTimeMillis() - best.time
-                if (age < 30 * 60 * 1000L) handleLocation(best)
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, locationListener, Looper.getMainLooper())
+        } catch (_: Throwable) {
+        }
+        try {
+            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2500L, 0f, locationListener, Looper.getMainLooper())
+        } catch (_: Throwable) {
+        }
+        try {
+            for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)) {
+                val l = lm.getLastKnownLocation(p)
+                if (l != null && (lastLocation == null || l.time > lastLocation!!.time)) onNewLocation(l)
             }
         } catch (_: Throwable) {
         }
     }
 
     private fun stopLocation() {
-        try {
-            val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
-            lm.removeUpdates(locListener)
-        } catch (_: Throwable) {
-        }
+        if (!locationListening) return
         locationListening = false
-    }
-
-    private fun handleLocation(loc: Location) {
-        if (demoMode) return
-        val lat = loc.latitude
-        val lon = loc.longitude
-        if (!lat.isFinite() || !lon.isFinite()) return
-        val rawKmh = if (loc.hasSpeed() && loc.speed.isFinite() && loc.speed >= 0f) {
-            loc.speed * 3.6
-        } else {
-            val prev = prevLoc
-            if (prev != null && loc.time > prev.time) {
-                val d = Geo.distanceMeters(prev.latitude, prev.longitude, lat, lon)
-                d / ((loc.time - prev.time) / 1000.0) * 3.6
-            } else 0.0
-        }
-        val now = System.currentTimeMillis()
-        speedSmooth = smoother.onSample(rawKmh, now)
-        val heading = if (loc.hasBearing() && (loc.hasSpeed() && loc.speed > 0.8f)) {
-            loc.bearing.toDouble()
-        } else {
-            val prev = prevLoc
-            if (prev != null) {
-                val d = Geo.distanceMeters(prev.latitude, prev.longitude, lat, lon)
-                if (d > 2.0) Geo.bearingDegrees(prev.latitude, prev.longitude, lat, lon) else headingDeg
-            } else headingDeg
-        }
-        prevLoc = loc
-        posLat = lat
-        posLon = lon
-        headingDeg = ((heading % 360.0) + 360.0) % 360.0
-        hasGpsFix = true
-        runOnUiThread {
-            mapView?.updatePosition(posLat, posLon, headingDeg, speedSmooth)
-            gaugeView?.let { it.speedKmh = speedSmooth; it.statusText = "" }
-            updateStatusUi()
-            refreshContextInfo()
-            refreshWarnings()
-            ensureMapForPosition()
-        }
-    }
-
-    // ------------------------------------------------------------ کاتالوگ و نقشه
-    private fun loadCatalog() {
         try {
-            val asset = assets.open("provinces.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            catalog = ProvinceCatalog.parseProvinces(asset)
+            (getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.removeUpdates(locationListener)
         } catch (_: Throwable) {
-            catalog = emptyList()
-        }
-        val cached = provinceStore.readCatalogCache()
-        if (cached != null) {
-            try {
-                val m = ProvinceCatalog.parseManifest(cached)
-                if (m.provinces.size == ProvinceCatalog.EXPECTED_PROVINCE_COUNT) {
-                    catalog = m.provinces
-                    if (m.baseUrl.isNotBlank()) manifestBaseUrl = m.baseUrl
-                }
-            } catch (_: Throwable) {
-            }
         }
     }
 
-    fun refreshCatalogFromNetwork(onDone: (String?) -> Unit) {
-        Thread {
-            try {
-                val text = ProvinceDownloader.fetchText(ProvinceCatalog.MANIFEST_URL)
-                val m = ProvinceCatalog.parseManifest(text)
-                val errs = ProvinceCatalog.validate(m.provinces)
-                if (errs.isNotEmpty()) throw java.io.IOException(errs.first())
-                provinceStore.saveCatalogCache(text)
-                runOnUiThread {
-                    catalog = m.provinces
-                    if (m.baseUrl.isNotBlank()) manifestBaseUrl = m.baseUrl
-                    provincePanel?.renderAll()
-                    onDone(null)
-                }
-            } catch (e: Throwable) {
-                val msg = when (e) {
-                    is java.net.UnknownHostException, is java.net.ConnectException -> "اتصال اینترنت برقرار نیست"
-                    is java.net.SocketTimeoutException -> "زمان اتصال به گیت‌هاب تمام شد"
-                    else -> "دریافت فهرست از گیت‌هاب ناموفق بود"
-                }
-                runOnUiThread { onDone(msg) }
-            }
-        }.start()
+    private fun onNewLocation(loc: Location) {
+        val prev = lastLocation
+        var rawSpeed = 0.0
+        if (loc.hasSpeed()) {
+            rawSpeed = loc.speed * 3.6
+        } else if (prev != null) {
+            val dt = (loc.time - prev.time) / 1000.0
+            if (dt > 0.2) rawSpeed = Geo.distanceMeters(prev.latitude, prev.longitude, loc.latitude, loc.longitude) / dt * 3.6
+        }
+        val smoothed = smoother.onSample(rawSpeed, SystemClock.elapsedRealtime())
+        speedKmh = smoothed
+        if (loc.hasBearing() && rawSpeed > 3.0) {
+            headingDeg = loc.bearing.toDouble()
+        } else if (prev != null) {
+            val d = Geo.distanceMeters(prev.latitude, prev.longitude, loc.latitude, loc.longitude)
+            if (d > 4.0) headingDeg = Geo.bearingDegrees(prev.latitude, prev.longitude, loc.latitude, loc.longitude)
+        }
+        lastLocation = loc
+        hasFix = true
+        runOnUiThread {
+            gauge.speedKmh = speedKmh.roundToInt()
+            gauge.hasFix = true
+            pushUserLocation()
+            if (drivingMode) followUser()
+            updateStreetAndAlerts()
+        }
     }
 
-    private fun applyInitialPosition() {
-        val lastId = prefs.getString("last_province", null)
-        val installed = catalog.filter { provinceStore.isInstalled(it.id) }
-        val target = installed.firstOrNull { it.id == lastId } ?: installed.firstOrNull()
-        val startLat: Double
-        val startLon: Double
-        if (target != null) {
-            activeMapId = target.id
-            startLat = target.bbox.centerLat
-            startLon = target.bbox.centerLon
+    private fun followUser() {
+        val m = map ?: return
+        val loc = lastLocation ?: return
+        if (!styleLoaded) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastFollowMs < 500) return
+        lastFollowMs = now
+        val zoom = m.cameraPosition.zoom.coerceIn(15.4, 18.5)
+        val pos = CameraPosition.Builder()
+            .target(LatLng(loc.latitude, loc.longitude))
+            .zoom(zoom)
+            .tilt(52.0)
+            .bearing(headingDeg)
+            .build()
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 900)
+    }
+
+    // ---------------------------------------------------------------- driving mode
+
+    private fun toggleDriving() {
+        drivingMode = !drivingMode
+        prefs.edit().putBoolean("driving_mode", drivingMode).apply()
+        applyDrivingUi()
+        val m = map ?: return
+        val loc = lastLocation
+        val target = loc?.let { LatLng(it.latitude, it.longitude) } ?: m.cameraPosition.target ?: return
+        val pos = if (drivingMode) {
+            CameraPosition.Builder().target(target).zoom(16.3).tilt(52.0).bearing(headingDeg).build()
         } else {
-            activeMapId = SAMPLE_ID
-            startLat = 35.7430
-            startLon = 51.3866
+            CameraPosition.Builder().target(target).zoom(15.2).tilt(0.0).bearing(0.0).build()
         }
-        if (!hasGpsFix) {
-            posLat = startLat; posLon = startLon
-        }
-        loadMapById(activeMapId!!)
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 750)
     }
 
-    private fun loadMapById(id: String) {
-        Thread {
-            try {
-                val map: IrnavMap = if (id == SAMPLE_ID) {
-                    sampleMap ?: IrnavCodec.read(assets.open("sample-tehran.irnav")).also { sampleMap = it }
-                } else {
-                    IrnavCodec.readFile(provinceStore.mapFile(id))
-                }
-                runOnUiThread {
-                    currentMap = map
-                    activeMapId = id
-                    mapView?.setMap(map)
-                    mapView?.updatePosition(posLat, posLon, headingDeg, speedSmooth)
-                    refreshContextInfo()
-                    refreshWarnings()
-                }
-            } catch (_: Throwable) {
-                runOnUiThread {
-                    if (id != SAMPLE_ID) {
-                        activeMapId = null
-                        currentMap = null
-                        loadMapById(SAMPLE_ID)
-                    }
-                }
-            }
-        }.start()
-    }
-
-    private fun ensureMapForPosition() {
-        if (demoMode) return
-        val info = ProvinceCatalog.findByLocation(catalog, posLat, posLon)
-        if (info != null && provinceStore.isInstalled(info.id)) {
-            if (activeMapId != info.id) {
-                prefs.edit().putString("last_province", info.id).apply()
-                loadMapById(info.id)
-            }
-        } else if (activeMapId != null && activeMapId != SAMPLE_ID && info?.id != activeMapId) {
-            // از محدودهٔ استان نصب‌شده خارج شدیم
-            val stillInside = catalog.firstOrNull { it.id == activeMapId }?.bbox?.contains(posLat, posLon) == true
-            if (!stillInside) {
-                activeMapId = null
-                currentMap = null
-                mapView?.setMap(null)
-                refreshContextInfo()
-            }
-        }
-    }
-
-    // ------------------------------------------------------------ چیدمان
-    private fun computeLayoutAndTheme() {
-        val dm = resources.displayMetrics
-        val wDp = (dm.widthPixels / dm.density).toInt()
-        val hDp = (dm.heightPixels / dm.density).toInt()
-        val displayMode = LayoutMode.parseMode(prefs.getString("display_mode", "auto"))
-        layoutKind = LayoutMode.resolve(displayMode, wDp, hDp)
-        spec = LayoutMode.spec(layoutKind)
-        val themeMode = ThemeLogic.parseMode(prefs.getString("theme_mode", "auto"))
-        val cal = Calendar.getInstance()
-        val kind = ThemeLogic.resolve(themeMode, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-        palette = ThemeLogic.palette(kind)
-    }
-
-    private fun buildUi() {
-        closePanel()
-        val p = palette
-        val car = layoutKind == LayoutKind.CAR
-        val rootView = FrameLayout(this)
-        rootView.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        rootView.setBackgroundColor(p.bgBottom)
-
-        val mv = VectorMapView(this).apply {
-            palette = p
-            layoutKind = this@MainActivity.layoutKind
-            manualPoints = manualStore.all()
-            setMap(currentMap)
-            updatePosition(posLat, posLon, headingDeg, speedSmooth)
-        }
-        rootView.addView(mv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        mapView = mv
-
-        val margin = UiKit.dp(this, spec.marginDp.toFloat())
-        val chipH = UiKit.dp(this, if (car) 36 else 32)
-        val chipPad = UiKit.dp(this, if (car) 16 else 12)
-
-        fun pillRow(height: Int, padH: Int, fill: Int, border: Int, strokeDp: Float = 1f): LinearLayout {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                background = UiKit.circle(this@MainActivity, fill, border, strokeDp)
-                setPadding(padH, 0, padH, 0)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, height)
-            }
-        }
-
-        fun buildGaugeCluster(sizeDp: Int, badgeDp: Int, pillH: Int, pillTextSize: Float): View {
-            val col = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            val size = UiKit.dp(this, sizeDp.toFloat())
-            val badge = UiKit.dp(this, badgeDp.toFloat())
-            val cluster = FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(size, size)
-            }
-            val gv = SpeedGaugeView(this).apply {
-                palette = p
-                speedKmh = speedSmooth
-                statusText = ""
-            }
-            cluster.addView(gv, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.RIGHT))
-            val badgeView = FrameLayout(this).apply {
-                background = UiKit.circle(this@MainActivity, p.cameraRed, 0xFFF7F3EC.toInt(), 3f)
-                layoutParams = FrameLayout.LayoutParams(badge, badge, Gravity.TOP or Gravity.LEFT)
-            }
-            val bText = UiKit.text(this, PersianFormat.digits(currentLimit), badgeDp * 0.42f, 0xFFFFFFFF.toInt(), true, Gravity.CENTER)
-            bText.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            badgeView.addView(bText)
-            cluster.addView(badgeView)
-            limitBadgeText = bText
-            col.addView(cluster)
-
-            val satRow = pillRow(pillH, UiKit.dp(this, 10f), p.cardFill, p.cardBorder)
-            satRow.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, pillH).apply {
-                topMargin = UiKit.dp(this@MainActivity, 3f)
-            }
-            satRow.addView(IconView(this).apply {
-                iconName = "sat"; iconColor = p.accent; strokeDp = 1.9f
-                layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@MainActivity, 13f), UiKit.dp(this@MainActivity, 13f)).apply {
-                    marginEnd = UiKit.dp(this@MainActivity, 5f)
-                }
-            })
-            val sText = UiKit.text(this, satPillLabel(), pillTextSize, p.accent, true)
-            satRow.addView(sText)
-            satPillText = sText
-            col.addView(satRow)
-            gaugeView = gv
-            return col
-        }
-
-        fun buildQuickPill(heightDp: Int, textSize: Float, padH: Int): LinearLayout {
-            val h = UiKit.dp(this, heightDp.toFloat())
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(p.quickLight, p.quickDark)).apply {
-                    cornerRadius = h / 2f
-                    setStroke(Math.max(1, UiKit.dp(this@MainActivity, 1f)), withAlpha(p.quickLight, 150))
-                }
-                isClickable = true
-                setOnClickListener { showQuickRecordDialog() }
-                setPadding(UiKit.dp(this@MainActivity, padH.toFloat()), 0, UiKit.dp(this@MainActivity, padH.toFloat()), 0)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h)
-            }.also { btn ->
-                btn.addView(IconView(this).apply {
-                    iconName = "warning"; iconColor = p.quickInk; strokeDp = 2.1f
-                    layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@MainActivity, 21f), UiKit.dp(this@MainActivity, 21f)).apply {
-                        marginEnd = UiKit.dp(this@MainActivity, 8f)
-                    }
-                })
-                btn.addView(UiKit.text(this, "ثبت سریع", textSize, p.quickInk, true))
-            }
-        }
-
-        fun squareButton(
-            icon: String, label: String?, sizeDp: Int, heightDp: Int, accent: Boolean, labelSize: Float, onClick: () -> Unit
-        ): FrameLayout {
-            val w = UiKit.dp(this, sizeDp.toFloat())
-            val h = UiKit.dp(this, heightDp.toFloat())
-            val box = FrameLayout(this)
-            box.layoutParams = LinearLayout.LayoutParams(w, h).apply {
-                bottomMargin = UiKit.dp(this@MainActivity, if (car) 10f else 8f)
-            }
-            box.background = UiKit.rounded(
-                this@MainActivity, p.buttonFill,
-                if (accent) p.accent else p.buttonBorder,
-                if (accent) 1.5f else 1f, if (car) 17f else 15f
-            )
-            box.isClickable = true
-            box.setOnClickListener { onClick() }
-            val color = if (accent) p.accent else p.textPrimary
-            if (label == null) {
-                box.addView(IconView(this).apply {
-                    iconName = icon; iconColor = color; strokeDp = 1.9f
-                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                    val pad = UiKit.dp(this@MainActivity, if (car) 15f else 12f)
-                    setMargins(pad, pad, pad, pad)
-                })
-            } else {
-                val col = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                }
-                col.addView(IconView(this).apply {
-                    iconName = icon; iconColor = color; strokeDp = 1.8f
-                    layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@MainActivity, 19f), UiKit.dp(this@MainActivity, 19f))
-                })
-                val tv = UiKit.text(this, label, labelSize, p.textPrimary, true, Gravity.CENTER).apply {
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        topMargin = UiKit.dp(this@MainActivity, 2f)
-                    }
-                }
-                col.addView(tv)
-                box.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
-                if (label.startsWith("۲")) pitchButtonLabel = tv
-            }
-            return box
-        }
-
-        // ---------------------------------------------------- بالا-چپ: ساعت + GPS
-        val topLeft = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-        }
-        val clockPill = pillRow(chipH, chipPad, p.cardFill, p.cardBorder)
-        val cText = UiKit.text(this, currentClock(), if (car) 14.5f else 13f, p.textPrimary, true)
-        clockPill.addView(cText)
-        clockPillText = cText
-        if (car) topLeft.addView(clockPill)
-        val gpsPill = pillRow(chipH, chipPad, p.cardFill, p.cardBorder)
-        gpsPill.addView(IconView(this).apply {
-            iconName = "sat"; iconColor = p.accent; strokeDp = 1.9f
-            layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@MainActivity, if (car) 16f else 15f), UiKit.dp(this@MainActivity, if (car) 16f else 15f)).apply {
-                marginEnd = UiKit.dp(this@MainActivity, 6f)
-            }
-        })
-        val gText = UiKit.text(this, "GPS", if (car) 14.5f else 13f, p.accent, true)
-        gpsPill.addView(gText)
-        gpsPillText = gText
-        if (car) (gpsPill.layoutParams as LinearLayout.LayoutParams).marginStart = UiKit.dp(this, 8f)
-        topLeft.addView(gpsPill)
-        rootView.addView(topLeft, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.LEFT).apply {
-            topMargin = margin
-            marginStart = margin
-        })
-
-        // ---------------------------------------------------- بالا-راست: نام خیابان (گوشی) + هشدارها
-        val warnBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.RIGHT
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        warningBox = warnBox
-
-        if (car) {
-            rootView.addView(warnBox, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT).apply {
-                topMargin = margin
-                marginEnd = margin
-            })
-        } else {
-            val topRight = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.RIGHT
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-            }
-            val streetPill = pillRow(UiKit.dp(this, 40f), UiKit.dp(this, 18f), p.cardFill, p.accent, 1.2f)
-            streetPill.layoutParams = LinearLayout.LayoutParams(UiKit.dp(this, 196f), UiKit.dp(this, 40f))
-            val st = UiKit.text(this, currentStreet, 15.5f, p.textPrimary, true, Gravity.CENTER)
-            st.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            streetPill.addView(st)
-            streetPillText = st
-            topRight.addView(streetPill)
-            topRight.addView(warnBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = UiKit.dp(this@MainActivity, 8f)
-            })
-            rootView.addView(topRight, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT).apply {
-                topMargin = margin
-                marginEnd = margin
-            })
-        }
-
-        // ---------------------------------------------------- ستون‌های کنترلی
-        val btnSize = spec.controlButtonDp
-        val btnH = (spec.controlButtonDp * 1.02f).toInt()
-        val tallH = btnH + 12
-        val labelSize = if (car) 9.5f else 8.5f
-
-        fun togglePitch() {
-            val on = !(mapView?.pitch25 ?: true)
-            mapView?.pitch25 = on
-            pitchButtonLabel?.text = if (on) "۲٫۵ بعدی" else "۲ بعدی"
-        }
-        fun locateClick() {
-            if (hasGpsFix) {
-                mapView?.updatePosition(posLat, posLon, headingDeg, speedSmooth)
-                refreshWarnings()
-                Toast.makeText(this, "روی موقعیت فعلی", Toast.LENGTH_SHORT).show()
-            } else {
-                startLocation()
-                Toast.makeText(this, "در جستجوی موقعیت GPS…", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        if (car) {
-            val leftCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            leftCol.addView(squareButton("plus", null, btnSize, btnH, false, labelSize) { mapView?.let { it.zoom = it.zoom * 1.25 } })
-            leftCol.addView(squareButton("minus", null, btnSize, btnH, false, labelSize) { mapView?.let { it.zoom = it.zoom / 1.25 } })
-            leftCol.addView(squareButton("locate", null, btnSize, btnH, true, labelSize) { locateClick() })
-            leftCol.addView(squareButton("cube", "۲٫۵ بعدی", btnSize, tallH, false, labelSize) { togglePitch() })
-            leftCol.addView(squareButton("layers", null, btnSize, btnH, false, labelSize) { showProvincePanel() })
-            leftCol.addView(squareButton("settings", null, btnSize, btnH, false, labelSize) { showSettingsPanel() })
-            rootView.addView(leftCol, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.LEFT).apply {
-                topMargin = margin + chipH + UiKit.dp(this@MainActivity, 18f)
-                marginStart = margin
-            })
-        } else {
-            val sheetH = spec.gaugeSizeDp + 56
-            val aboveSheet = UiKit.dp(this, sheetH + 12f)
-            val leftCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            leftCol.addView(squareButton("layers", null, btnSize, btnH, false, labelSize) { showProvincePanel() })
-            leftCol.addView(squareButton("locate", null, btnSize, btnH, true, labelSize) { locateClick() })
-            leftCol.addView(squareButton("settings", null, btnSize, btnH, false, labelSize) { showSettingsPanel() })
-            rootView.addView(leftCol, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.LEFT).apply {
-                bottomMargin = aboveSheet
-                marginStart = margin
-            })
-            val rightCol = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            rightCol.addView(squareButton("plus", null, btnSize, btnH, false, labelSize) { mapView?.let { it.zoom = it.zoom * 1.25 } })
-            rightCol.addView(squareButton("minus", null, btnSize, btnH, false, labelSize) { mapView?.let { it.zoom = it.zoom / 1.25 } })
-            rightCol.addView(squareButton("cube", "۲٫۵ بعدی", btnSize, tallH, false, labelSize) { togglePitch() })
-            rootView.addView(rightCol, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.RIGHT).apply {
-                bottomMargin = aboveSheet
-                marginEnd = margin
-            })
-        }
-
-        // ---------------------------------------------------- پایین صفحه
-        if (car) {
-            val quick = buildQuickPill(54, 17f, 22)
-            rootView.addView(quick, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 54f), Gravity.BOTTOM or Gravity.LEFT).apply {
-                bottomMargin = margin
-                marginStart = margin
-            })
-
-            // نام خیابان فعلی
-            val streetPill = pillRow(UiKit.dp(this, 46f), UiKit.dp(this, 24f), p.cardFill, p.cardBorder)
-            streetPill.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 46f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = margin
-            }
-            streetPill.minimumWidth = UiKit.dp(this, 190f)
-            val st = UiKit.text(this, currentStreet, 16.5f, p.textPrimary, true, Gravity.CENTER)
-            st.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            streetPill.addView(st)
-            streetPillText = st
-            rootView.addView(streetPill)
-
-            // سرعت‌سنج + نشان محدودیت + قرص ماهواره
-            val cluster = buildGaugeCluster(spec.gaugeSizeDp, 46, 28, 11.5f)
-            rootView.addView(cluster, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.RIGHT).apply {
-                bottomMargin = UiKit.dp(this@MainActivity, 10f)
-                marginEnd = margin
-            })
-        } else {
-            val sheetH = spec.gaugeSizeDp + 56
-            val sheet = FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    setColor(p.panelSolid)
-                    val r = UiKit.dp(this@MainActivity, 26f).toFloat()
-                    cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-                    setStroke(Math.max(1, UiKit.dp(this@MainActivity, 1f)), p.cardBorder)
-                }
-            }
-            val cluster = buildGaugeCluster(spec.gaugeSizeDp, 38, 24, 10f)
-            sheet.addView(cluster, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.LEFT).apply {
-                bottomMargin = UiKit.dp(this@MainActivity, 6f)
-                marginStart = UiKit.dp(this@MainActivity, 10f)
-            })
-            val quick = buildQuickPill(60, 18f, 24)
-            sheet.addView(quick, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(this, 60f), Gravity.CENTER_VERTICAL or Gravity.RIGHT).apply {
-                marginEnd = UiKit.dp(this@MainActivity, 14f)
-            })
-            rootView.addView(sheet, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, UiKit.dp(this, sheetH.toFloat()), Gravity.BOTTOM))
-        }
-
-        val attr = UiKit.text(this, attributionLabel(), if (car) 8.5f else 8f, p.textTertiary, false, Gravity.CENTER)
-        rootView.addView(attr, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = UiKit.dp(this@MainActivity, 2f)
-        })
-        attributionText = attr
-
-        setContentView(rootView)
-        root = rootView
-        updateStatusUi()
-        refreshContextInfo()
-        refreshWarnings()
-    }
-
-    private fun satPillLabel(): String = when {
-        demoMode -> "حالت نمایشی"
-        hasGpsFix -> if (satCount > 0) "قفل ماهواره | ${PersianFormat.digits(satCount)}" else "قفل ماهواره"
-        hasLocationPermission() -> "در جستجوی ماهواره"
-        else -> "بدون مجوز مکان"
-    }
-
-    private fun provinceLabel(): String = currentMap?.name ?: "نقشه‌ای نصب نیست"
-
-    private fun attributionLabel(): String = "داده‌های نقشه © اوپن‌استریت‌مپ"
-
-    private fun currentClock(): String {
-        val cal = Calendar.getInstance()
-        return PersianFormat.clock(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-    }
-
-    private fun refreshContextInfo() {
-        val map = currentMap
-        if (map == null) {
-            currentStreet = "خیابانی انتخاب نشده"
-        } else {
-            currentStreet = MapQuery.nearestRoadName(map, posLat, posLon, 60.0) ?: "خیابان بی‌نام"
-        }
-        currentLimit = MapQuery.nearestSpeedLimit(map, posLat, posLon)
-        streetPillText?.text = currentStreet
-        limitBadgeText?.text = PersianFormat.digits(currentLimit)
-    }
-
-    private fun updateStatusUi() {
-        val p = palette
-        clockPillText?.text = currentClock()
-        clockPillText?.setTextColor(p.textPrimary)
-        gpsPillText?.text = "GPS"
-        gpsPillText?.setTextColor(if (hasGpsFix || demoMode) p.accent else p.textSecondary)
-        satPillText?.text = satPillLabel()
-        attributionText?.text = attributionLabel()
-        refreshContextInfo()
-    }
-
-    private fun updateClockAndTheme() {
-        val themeMode = ThemeLogic.parseMode(prefs.getString("theme_mode", "auto"))
-        val cal = Calendar.getInstance()
-        val newKind = ThemeLogic.resolve(themeMode, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-        if (newKind != palette.kind) {
-            computeLayoutAndTheme()
-            buildUi()
-        } else {
-            clockPillText?.text = currentClock()
-            if (hasGpsFix) satPillText?.text = satPillLabel()
-        }
-    }
-
-    // ------------------------------------------------------------ هشدارها
-    private fun refreshWarnings() {
-        val map = currentMap
-        val hazards: List<Hazard> = map?.hazards ?: emptyList()
-        val cameras: List<Camera> = map?.cameras ?: emptyList()
-        val manual = manualStore.all()
-        val warnings: List<HazardWarning> = HazardAlert.evaluate(
-            posLat, posLon,
-            if (hasGpsFix) headingDeg else null,
-            if (hasGpsFix) speedSmooth else 0.0,
-            hazards, cameras, manual
+    private fun applyDrivingUi() {
+        driveButtonText.text = if (drivingMode) "نمای دوبعدی" else "حالت رانندگی"
+        driveButtonIcon.setImageResource(if (drivingMode) R.drawable.ic_nav else R.drawable.ic_layers)
+        driveButtonIcon.setColorFilter(Color.parseColor(theme.accent))
+        driveButton.background = roundedBg(
+            if (drivingMode) blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.accent), 0.22f) else Color.parseColor(theme.glass),
+            26f, Color.parseColor(theme.glassBorder), 1f
         )
-        mapView?.manualPoints = manual
-        mapView?.nearestWarning = warnings.firstOrNull()
-        val p = palette
-        val box = warningBox ?: return
-        box.removeAllViews()
-        val car = layoutKind == LayoutKind.CAR
-        for (w in warnings.take(2)) {
-            val camera = HazardAlert.isCamera(w)
-            val color = if (camera) p.cameraRed else p.hazardAmber
-            val pill = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                layoutDirection = View.LAYOUT_DIRECTION_RTL
-                background = UiKit.circle(this@MainActivity, p.cardFill, withAlpha(color, 120), 1.2f)
-                setPadding(UiKit.dp(this@MainActivity, 14f), 0, UiKit.dp(this@MainActivity, 14f), 0)
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, UiKit.dp(this@MainActivity, if (car) 36f else 32f)).apply {
-                    bottomMargin = UiKit.dp(this@MainActivity, 7f)
-                }
-            }
-            pill.addView(IconView(this).apply {
-                iconName = if (camera) "camera" else "bump"
-                iconColor = color
-                strokeDp = 1.9f
-                layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@MainActivity, if (car) 16f else 14f), UiKit.dp(this@MainActivity, if (car) 16f else 14f)).apply {
-                    marginEnd = UiKit.dp(this@MainActivity, 6f)
-                }
-            })
-            pill.addView(UiKit.text(this, HazardAlert.pillText(w), if (car) 13.5f else 12f, color, true))
-            box.addView(pill)
-        }
+        driveButtonText.setTextColor(Color.parseColor(if (drivingMode) theme.accent else theme.uiText))
+        gauge.limitKmh = currentLimit
     }
 
-    // ------------------------------------------------------------ دانلود و حذف استان
-    fun startProvinceDownload(p: ProvinceInfo) {
-        if (downloading.containsKey(p.id)) return
-        val url = ProvinceCatalog.downloadUrl(p, manifestBaseUrl)
-        if (url.isBlank()) {
-            Toast.makeText(this, "نشانی دانلود این استان در فهرست نیست", Toast.LENGTH_SHORT).show()
+    // ---------------------------------------------------------------- street & alerts
+
+    private fun updateStreetAndAlerts() {
+        if (!styleLoaded) return
+        val mv = mapView
+        val m = map ?: return
+        val w = mv.width
+        val h = mv.height
+        if (w <= 0 || h <= 0) return
+
+        var userPx: PointF? = null
+        val loc = lastLocation
+        if (loc != null) {
+            val p = m.projection.toScreenLocation(LatLng(loc.latitude, loc.longitude))
+            if (p.x in -40f..(w + 40f) && p.y in -40f..(h + 40f)) userPx = p
+        }
+        val queryPoint = userPx ?: PointF(w / 2f, h / 2f)
+
+        // نام خیابان زیر نشانگر
+        var bestName: String? = null
+        var bestRank = 99
+        var limit = 0
+        try {
+            val feats = m.queryRenderedFeatures(queryPoint, *roadLayerIds)
+            for (f in feats) {
+                val name = f.getStringProperty("name") ?: continue
+                val cls = f.getStringProperty("class") ?: ""
+                val rank = classPriority.indexOf(cls).let { if (it < 0) 50 else it }
+                if (rank < bestRank) {
+                    bestRank = rank
+                    bestName = name
+                    val ms: Number? = f.getNumberProperty("maxspeed")
+                    if (ms != null) limit = ms.toInt()
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        currentLimit = limit
+        gauge.limitKmh = limit
+        if (!bestName.isNullOrBlank()) {
+            currentStreet = bestName!!
+            streetTitle.text = currentStreet
+            streetCaption.text = "خیابان فعلی"
+        } else if (!currentStreet.isNotEmpty()) {
+            streetTitle.text = if (hasFix) "نام خیابان پیدا نشد" else "در حال یافتن موقعیت…"
+            streetCaption.text = "مسیریاب آفلاین ایران"
+        }
+
+        // هشدار دست‌انداز / دوربین نزدیک
+        if (loc == null) {
+            alertBanner.visibility = View.GONE
             return
         }
-        provinceStore.deleteTemp(p.id)
-        val st = DownloadState()
-        downloading[p.id] = st
-        provincePanel?.renderAll()
-        Thread {
-            try {
-                ProvinceDownloader.downloadToFile(
-                    url, provinceStore.tempFile(p.id), p.sizeBytes,
-                    onProgress = { done, total ->
-                        st.done = done
-                        if (total > 0) st.total = total
-                        runOnUiThread { provincePanel?.onProgress(p.id) }
-                    },
-                    isCancelled = { st.cancelled.get() }
-                )
-                val res = provinceStore.installVerified(p.id, p.sha256, p.sizeBytes)
-                runOnUiThread {
-                    downloading.remove(p.id)
-                    when (res) {
-                        is ir.mahdi.irannav.core.InstallResult.Success -> {
-                            prefs.edit().putString("last_province", p.id).apply()
-                            Toast.makeText(this, "استان ${p.nameFa} نصب شد", Toast.LENGTH_SHORT).show()
-                            provincePanel?.renderAll()
-                            ensureMapForPosition()
-                            if (activeMapId == null && !hasGpsFix) {
-                                // اگر هنوز GPS نداریم، همان استان تازه را نشان بده
-                                posLat = p.bbox.centerLat; posLon = p.bbox.centerLon
-                                loadMapById(p.id)
-                            }
-                        }
-                        is ir.mahdi.irannav.core.InstallResult.BadHash -> {
-                            Toast.makeText(this, "اعتبارسنجی SHA-256 ناموفق بود؛ فایل ناقص است", Toast.LENGTH_LONG).show()
-                            provincePanel?.renderAll()
-                        }
-                        is ir.mahdi.irannav.core.InstallResult.BadSize -> {
-                            Toast.makeText(this, "حجم فایل دانلودشده با فهرست نمی‌خواند", Toast.LENGTH_LONG).show()
-                            provincePanel?.renderAll()
-                        }
-                        else -> {
-                            Toast.makeText(this, "نصب بستهٔ نقشه ناموفق بود", Toast.LENGTH_LONG).show()
-                            provincePanel?.renderAll()
-                        }
-                    }
-                }
-            } catch (e: ProvinceDownloader.CancelledException) {
-                runOnUiThread {
-                    downloading.remove(p.id)
-                    provinceStore.deleteTemp(p.id)
-                    provincePanel?.renderAll()
-                    Toast.makeText(this, "دانلود لغو شد", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Throwable) {
-                runOnUiThread {
-                    downloading.remove(p.id)
-                    provinceStore.deleteTemp(p.id)
-                    provincePanel?.renderAll()
-                    val msg = when (e) {
-                        is java.net.UnknownHostException, is java.net.ConnectException -> "اتصال اینترنت برقرار نیست"
-                        is java.net.SocketTimeoutException -> "زمان اتصال تمام شد"
-                        else -> "دانلود ناموفق بود"
-                    }
-                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastAlertRefresh < 450) return
+        lastAlertRefresh = now
+        updateAlert(loc, userPx, queryPoint)
+    }
+
+    private fun updateAlert(loc: Location, userPx: PointF?, queryPoint: PointF?) {
+        var bestText: String? = null
+        var bestDist = Double.MAX_VALUE
+
+        // نقاط ثبت دستی (همیشه و بدون نیاز به رندر)
+        for (p in manualStore.all()) {
+            val d = Geo.distanceMeters(loc.latitude, loc.longitude, p.lat, p.lon)
+            val limitM = if (p.kind == MANUAL_KIND_CAMERA) 550.0 else 220.0
+            if (d > limitM) continue
+            if (speedKmh >= 5.0) {
+                val brg = Geo.bearingDegrees(loc.latitude, loc.longitude, p.lat, p.lon)
+                if (Geo.angleDifference(brg, headingDeg) > 80.0) continue
             }
-        }.start()
-    }
+            if (d < bestDist) {
+                bestDist = d
+                val distTxt = PersianFormat.digits(Math.max(1, Math.round(d).toInt())) + " متری"
+                bestText = if (p.kind == MANUAL_KIND_CAMERA) "دوربین سرعت (ثبت شما) در $distTxt"
+                else "دست‌انداز (ثبت شما) در $distTxt"
+            }
+        }
 
-    fun cancelProvinceDownload(id: String) {
-        downloading[id]?.cancelled?.set(true)
-    }
-
-    fun deleteProvince(p: ProvinceInfo) {
-        AlertDialog.Builder(this, R.style.IranNavDialog)
-            .setTitle("حذف نقشهٔ ${p.nameFa}")
-            .setMessage("بستهٔ آفلاین این استان از حافظه پاک شود؟ بعداً می‌توانید دوباره دانلود کنید.")
-            .setPositiveButton("حذف") { _, _ ->
-                provinceStore.delete(p.id)
-                if (activeMapId == p.id) {
-                    activeMapId = null
-                    currentMap = null
-                    mapView?.setMap(null)
-                    refreshContextInfo()
-                    if (!hasGpsFix) loadMapById(SAMPLE_ID) else ensureMapForPosition()
+        // دوربین و دست‌انداز از کاشی‌های برداری از طریق query
+        if (userPx != null) {
+            try {
+                val rect = RectF(userPx.x - 280f, userPx.y - 280f, userPx.x + 280f, userPx.y + 280f)
+                val mp = map ?: return
+                val feats = mp.queryRenderedFeatures(rect, "camera-icon", "hazard-icon")
+                for (f in feats) {
+                    val g = f.geometry()
+                    if (g !is org.maplibre.geojson.Point) continue
+                    val lat = g.latitude()
+                    val lon = g.longitude()
+                    val camera = f.getStringProperty("kind") == "camera" || f.getNumberProperty("maxspeed") != null
+                    val limitM = if (camera) 550.0 else 220.0
+                    val d = Geo.distanceMeters(loc.latitude, loc.longitude, lat, lon)
+                    if (d > limitM) continue
+                    if (speedKmh >= 5.0) {
+                        val brg = Geo.bearingDegrees(loc.latitude, loc.longitude, lat, lon)
+                        if (Geo.angleDifference(brg, headingDeg) > 80.0) continue
+                    }
+                    if (d < bestDist) {
+                        bestDist = d
+                        val distTxt = PersianFormat.digits(Math.max(1, Math.round(d).toInt())) + " متری"
+                        val ms: Number? = f.getNumberProperty("maxspeed")
+                        bestText = when {
+                            camera && ms != null -> "دوربین سرعت در $distTxt · محدودیت ${PersianFormat.digits(ms.toInt())}"
+                            camera -> "دوربین سرعت در $distTxt"
+                            else -> "دست‌انداز در $distTxt"
+                        }
+                    }
                 }
-                provincePanel?.renderAll()
-                Toast.makeText(this, "نقشهٔ ${p.nameFa} حذف شد", Toast.LENGTH_SHORT).show()
+            } catch (_: Throwable) {
+            }
+        }
+
+        val txt = bestText
+        if (txt == null) {
+            alertBanner.visibility = View.GONE
+        } else {
+            alertText.text = txt
+            alertBanner.visibility = View.VISIBLE
+        }
+    }
+
+    // ---------------------------------------------------------------- quick record
+
+    private fun askQuickRecord() {
+        val items = arrayOf("دوربین سرعت", "دست‌انداز (سرعت‌گیر)")
+        AlertDialog.Builder(this, R.style.IranNavDialog)
+            .setTitle("ثبت سریع در همین نقطه")
+            .setItems(items) { _, which ->
+                val lat: Double
+                val lon: Double
+                val loc = lastLocation
+                if (loc != null) {
+                    lat = loc.latitude; lon = loc.longitude
+                } else {
+                    val t = map?.cameraPosition?.target
+                    if (t == null) {
+                        toast("موقعیت مکانی هنوز مشخص نیست")
+                        return@setItems
+                    }
+                    lat = t.latitude; lon = t.longitude
+                }
+                val kind = if (which == 0) MANUAL_KIND_CAMERA else MANUAL_KIND_HAZARD
+                manualStore.add(kind, lat, lon)
+                pushManualPoints()
+                toast("ثبت شد — آفلاین روی نقشه و هشدارها")
+                updateStreetAndAlerts()
             }
             .setNegativeButton("انصراف", null)
             .show()
     }
 
-    // ------------------------------------------------------------ پنل‌ها
-    fun showProvincePanel() {
-        closePanel()
-        val panel = ProvincePanel(this)
-        provincePanel = panel
-        val v = panel.build()
-        activePanel = v
-        root?.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    }
+    // ---------------------------------------------------------------- settings panel
 
-    fun showSettingsPanel() {
-        closePanel()
-        val panel = SettingsPanel(this)
-        settingsPanel = panel
-        val v = panel.build()
-        activePanel = v
-        root?.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-    }
+    private fun openSettings() {
+        if (settingsOverlay != null) return
+        val scrim = FrameLayout(this)
+        scrim.setBackgroundColor(Color.parseColor("#99000000"))
+        scrim.setOnClickListener { closeSettings() }
 
-    fun showQuickRecordDialog() {
-        QuickRecordDialog(this).show()
-    }
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        card.background = roundedBg(Color.parseColor(theme.uiSurface), 24f, Color.parseColor(theme.glassBorder), 1f)
+        card.setPadding(dp(18), dp(16), dp(18), dp(14))
+        card.setOnClickListener { }
 
-    fun closePanel() {
-        val v = activePanel
-        if (v != null) {
-            try { (v.parent as? ViewGroup)?.removeView(v) } catch (_: Throwable) {}
-        }
-        activePanel = null
-        provincePanel = null
-        settingsPanel = null
-    }
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        val title = TextView(this)
+        title.text = "تنظیمات و تم نقشه"
+        title.setTextColor(Color.parseColor(theme.uiText))
+        title.textSize = 17f
+        title.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val close = ImageView(this)
+        close.setImageResource(R.drawable.ic_close)
+        close.setColorFilter(Color.parseColor(theme.uiTextDim))
+        close.setPadding(dp(8), dp(8), dp(8), dp(8))
+        close.setOnClickListener { closeSettings() }
+        header.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
+        card.addView(header)
 
-    fun applyDisplayPref(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
-        computeLayoutAndTheme()
-        buildUi()
-    }
+        val sub = TextView(this)
+        sub.text = "تم را انتخاب کن؛ نقشه بلافاصله با همان پالت بازسازی می‌شود."
+        sub.setTextColor(Color.parseColor(theme.uiTextDim))
+        sub.textSize = 12f
+        sub.setPadding(0, dp(4), 0, dp(10))
+        card.addView(sub)
 
-    fun applyDemoMode(enabled: Boolean) {
-        demoMode = enabled
-        prefs.edit().putBoolean("demo_mode", enabled).apply()
-        if (enabled) {
-            val map = currentMap
-            if (map != null) {
-                posLat = (map.minLat + map.maxLat) / 2.0
-                posLon = (map.minLon + map.maxLon) / 2.0
+        for (t in Themes.ALL) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            val selected = t.id == theme.id
+            row.background = roundedBg(
+                if (selected) blend(Color.parseColor(t.uiSurface), Color.parseColor(t.accent), 0.16f) else Color.TRANSPARENT,
+                16f, if (selected) Color.parseColor(t.accent) else Color.TRANSPARENT, 1.2f
+            )
+            row.setPadding(dp(10), dp(9), dp(10), dp(9))
+
+            val swatch = View(this)
+            swatch.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                colors = intArrayOf(Color.parseColor(t.background), Color.parseColor(t.roadFill["primary"]!!), Color.parseColor(t.accent))
+                gradientType = GradientDrawable.SWEEP_GRADIENT
+                setStroke(dp(1), Color.parseColor(t.glassBorder))
             }
-            smoother.reset()
-            speedSmooth = 0.0
-            hasGpsFix = false
-            mapView?.updatePosition(posLat, posLon, headingDeg, 0.0)
-            gaugeView?.let { it.speedKmh = 0.0; it.statusText = "" }
-            updateStatusUi()
-            refreshContextInfo()
-            refreshWarnings()
-        } else {
-            startLocation()
-            updateStatusUi()
+            row.addView(swatch, LinearLayout.LayoutParams(dp(34), dp(34)))
+
+            val txtCol = LinearLayout(this)
+            txtCol.orientation = LinearLayout.VERTICAL
+            txtCol.setPadding(dp(12), 0, dp(8), 0)
+            val nm = TextView(this)
+            nm.text = t.nameFa + if (selected) "  ✓" else ""
+            nm.setTextColor(Color.parseColor(t.uiText))
+            nm.textSize = 14.5f
+            nm.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+            val st = TextView(this)
+            st.text = t.subtitleFa
+            st.setTextColor(Color.parseColor(t.uiTextDim))
+            st.textSize = 11.5f
+            txtCol.addView(nm)
+            txtCol.addView(st)
+            row.addView(txtCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            row.setOnClickListener {
+                closeSettings()
+                if (t.id != theme.id) selectTheme(t)
+            }
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(6)
+            card.addView(row, lp)
+        }
+
+        val about = TextView(this)
+        about.text = "موتور نقشه: MapLibre Native (OpenGL ES 2) · کاشی‌های برداری واقعی MBTiles آفلاین\nداده‌های نقشه © مشارکت‌کنندگان OpenStreetMap (ODbL)"
+        about.setTextColor(Color.parseColor(theme.uiTextDim))
+        about.textSize = 11f
+        about.setLineSpacing(dp(2).toFloat(), 1f)
+        about.setPadding(0, dp(12), 0, dp(2))
+        card.addView(about)
+
+        val cardLp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            marginStart = dp(10); marginEnd = dp(10)
+            bottomMargin = bottomInset + dp(10)
+        }
+        scrim.addView(card, cardLp)
+        overlay.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        settingsOverlay = scrim
+    }
+
+    private fun closeSettings() {
+        settingsOverlay?.let { overlay.removeView(it) }
+        settingsOverlay = null
+    }
+
+    private fun selectTheme(t: MapTheme) {
+        theme = t
+        prefs.edit().putString("theme_id", t.id).apply()
+        applyThemeToUi()
+        loadStyle()
+    }
+
+    // ---------------------------------------------------------------- UI construction
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun sp(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
+
+    private fun roundedBg(color: Int, radiusDp: Float, strokeColor: Int, strokeDp: Float = 0f): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * resources.displayMetrics.density
+            setColor(color)
+            if (strokeDp > 0f) setStroke((strokeDp * resources.displayMetrics.density).toInt().coerceAtLeast(1), strokeColor)
         }
     }
 
-    fun refreshManualPoints() {
-        mapView?.manualPoints = manualStore.all()
-        refreshWarnings()
+    private fun blend(base: Int, overlay: Int, alpha: Float): Int {
+        val r = (Color.red(base) * (1 - alpha) + Color.red(overlay) * alpha).toInt()
+        val g = (Color.green(base) * (1 - alpha) + Color.green(overlay) * alpha).toInt()
+        val b = (Color.blue(base) * (1 - alpha) + Color.blue(overlay) * alpha).toInt()
+        return Color.argb(255, r, g, b)
     }
 
-    override fun onBackPressed() {
-        if (activePanel != null) {
-            closePanel()
+    private fun tintedIcon(resId: Int, color: Int, sizeDp: Int): ImageView {
+        val iv = ImageView(this)
+        iv.setImageResource(resId)
+        iv.setColorFilter(color)
+        iv.layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        return iv
+    }
+
+    private fun buildUi() {
+        root = FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor(theme.background))
+
+        mapView = MapView(this)
+        root.addView(mapView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        overlay = FrameLayout(this)
+        overlay.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // —— نوار بالا: قرص شیشه‌ای نام خیابان + دکمهٔ سه‌بعدی + تنظیمات
+        topBar = LinearLayout(this)
+        topBar.orientation = LinearLayout.HORIZONTAL
+        topBar.gravity = Gravity.CENTER_VERTICAL
+        topBar.layoutDirection = View.LAYOUT_DIRECTION_RTL
+
+        pill = LinearLayout(this)
+        pill.orientation = LinearLayout.HORIZONTAL
+        pill.gravity = Gravity.CENTER_VERTICAL
+        pill.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        pill.setPadding(dp(14), 0, dp(14), 0)
+        val searchIcon = tintedIcon(R.drawable.ic_search, Color.parseColor(theme.accent), 20)
+        pill.addView(searchIcon)
+        val titleCol = LinearLayout(this)
+        titleCol.orientation = LinearLayout.VERTICAL
+        titleCol.setPadding(dp(10), 0, 0, 0)
+        streetCaption = TextView(this)
+        streetCaption.text = "مسیریاب آفلاین ایران"
+        streetCaption.textSize = 10f
+        streetCaption.setTextColor(Color.parseColor(theme.uiTextDim))
+        streetTitle = TextView(this)
+        streetTitle.text = "در حال یافتن موقعیت…"
+        streetTitle.textSize = 15.5f
+        streetTitle.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        streetTitle.setTextColor(Color.parseColor(theme.uiText))
+        streetTitle.maxLines = 1
+        titleCol.addView(streetCaption)
+        titleCol.addView(streetTitle)
+        pill.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        pill.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.glassBorder), 1f)
+        topBar.addView(pill, LinearLayout.LayoutParams(0, dp(54), 1f))
+
+        modeButton = FrameLayout(this)
+        val modeIcon = tintedIcon(R.drawable.ic_layers, Color.parseColor(theme.accent), 23)
+        modeButton.addView(modeIcon)
+        modeButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
+        modeButton.setOnClickListener { toggleDriving() }
+        val modeLp = LinearLayout.LayoutParams(dp(48), dp(48))
+        modeLp.marginStart = dp(8)
+        topBar.addView(modeButton, modeLp)
+
+        settingsButton = FrameLayout(this)
+        val setIcon = tintedIcon(R.drawable.ic_settings, Color.parseColor(theme.uiText), 22)
+        settingsButton.addView(setIcon)
+        settingsButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
+        settingsButton.setOnClickListener { openSettings() }
+        val setLp = LinearLayout.LayoutParams(dp(48), dp(48))
+        setLp.marginStart = dp(8)
+        topBar.addView(settingsButton, setLp)
+
+        overlay.addView(topBar)
+
+        // —— بنر هشدار
+        alertBanner = LinearLayout(this)
+        alertBanner.orientation = LinearLayout.HORIZONTAL
+        alertBanner.gravity = Gravity.CENTER_VERTICAL
+        alertBanner.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        alertBanner.setPadding(dp(14), dp(8), dp(14), dp(8))
+        val warnIcon = tintedIcon(R.drawable.ic_warning, Color.parseColor(theme.danger), 18)
+        alertBanner.addView(warnIcon)
+        alertText = TextView(this)
+        alertText.textSize = 12.5f
+        alertText.setTextColor(Color.parseColor(theme.uiText))
+        alertText.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        alertText.setPadding(dp(8), 0, 0, 0)
+        alertBanner.addView(alertText)
+        alertBanner.background = roundedBg(
+            blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.danger), 0.28f),
+            20f, Color.parseColor(theme.danger), 1f
+        )
+        alertBanner.visibility = View.GONE
+        overlay.addView(alertBanner)
+
+        // —— سرعت‌سنج
+        gauge = SpeedometerView(this)
+        overlay.addView(gauge)
+
+        // —— دکمهٔ حالت رانندگی / سه‌بعدی
+        driveButton = LinearLayout(this)
+        driveButton.orientation = LinearLayout.HORIZONTAL
+        driveButton.gravity = Gravity.CENTER
+        driveButton.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        driveButton.setPadding(dp(16), 0, dp(16), 0)
+        driveButtonIcon = tintedIcon(R.drawable.ic_layers, Color.parseColor(theme.accent), 19)
+        driveButton.addView(driveButtonIcon)
+        driveButtonText = TextView(this)
+        driveButtonText.textSize = 12.5f
+        driveButtonText.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        driveButtonText.setPadding(dp(8), 0, 0, 0)
+        driveButton.addView(driveButtonText)
+        driveButton.setOnClickListener { toggleDriving() }
+        overlay.addView(driveButton)
+
+        // —— ثبت سریع
+        recordWrap = LinearLayout(this)
+        recordWrap.orientation = LinearLayout.VERTICAL
+        recordWrap.gravity = Gravity.CENTER_HORIZONTAL
+        recordWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        recordButton = FrameLayout(this)
+        val recIcon = tintedIcon(R.drawable.ic_camera, Color.parseColor("#1A1622"), 24)
+        recordButton.addView(recIcon)
+        recordButton.setOnClickListener { askQuickRecord() }
+        recordWrap.addView(recordButton)
+        val recLabel = TextView(this)
+        recLabel.text = "ثبت سریع"
+        recLabel.textSize = 10.5f
+        recLabel.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        recLabel.setPadding(0, dp(4), 0, 0)
+        recLabel.gravity = Gravity.CENTER
+        recordWrap.addView(recLabel)
+        overlay.addView(recordWrap)
+
+        // —— اعتبار داده
+        attribution = TextView(this)
+        attribution.text = "© OpenStreetMap"
+        attribution.textSize = 9f
+        attribution.setTextColor(Color.parseColor(theme.uiTextDim))
+        attribution.alpha = 0.75f
+        overlay.addView(attribution)
+
+        applyThemeToUi()
+        applyDrivingUi()
+        layoutWidgets()
+    }
+
+    private fun applyThemeToUi() {
+        if (!::overlay.isInitialized) return
+        root.setBackgroundColor(Color.parseColor(theme.background))
+        pill.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.glassBorder), 1f)
+        modeButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
+        settingsButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
+        alertBanner.background = roundedBg(
+            blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.danger), 0.28f),
+            20f, Color.parseColor(theme.danger), 1f
+        )
+        streetTitle.setTextColor(Color.parseColor(theme.uiText))
+        streetCaption.setTextColor(Color.parseColor(theme.uiTextDim))
+        alertText.setTextColor(Color.parseColor(theme.uiText))
+        gauge.accent = Color.parseColor(theme.accent)
+        gauge.danger = Color.parseColor(theme.danger)
+        gauge.glass = Color.parseColor(theme.glass)
+        gauge.glassBorder = Color.parseColor(theme.glassBorder)
+        gauge.textColor = Color.parseColor(theme.uiText)
+        gauge.textDim = Color.parseColor(theme.uiTextDim)
+        gauge.invalidate()
+
+        recordButton.background = roundedBg(Color.parseColor(theme.accent), 30f, Color.parseColor("#33FFFFFF"), 1f)
+        if (::recordWrap.isInitialized) {
+            (recordWrap.getChildAt(1) as? TextView)?.setTextColor(Color.parseColor(theme.uiText))
+        }
+        attribution.setTextColor(Color.parseColor(theme.uiTextDim))
+        // آیکن‌ها
+        (pill.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.accent))
+        (modeButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.accent))
+        (settingsButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.uiText))
+        (alertBanner.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.danger))
+        (recordButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor("#1A1622"))
+        applyDrivingUi()
+        applySystemBarAppearance()
+    }
+
+    private fun applySystemBarAppearance() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return
+            val light = !theme.isDark
+            var appearance = 0
+            if (light) {
+                appearance = appearance or android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            } else {
+                appearance = appearance or android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS.inv() and 0
+            }
+            controller.setSystemBarsAppearance(appearance, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         } else {
             @Suppress("DEPRECATION")
-            super.onBackPressed()
+            var flags = window.decorView.systemUiVisibility
+            flags = if (!theme.isDark) flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = flags
         }
     }
 
-    // ------------------------------------------------------------ گزارش خطای قبلی
-    private fun showCrashDialogIfAny() {
-        val report = CrashLogger.takeReportForDialog(this) ?: return
-        try {
-            AlertDialog.Builder(this, R.style.IranNavDialog)
-                .setTitle("گزارش خطای قبلی")
-                .setMessage(report)
-                .setPositiveButton("پاک کردن گزارش") { _, _ -> CrashLogger.clear(this) }
-                .setNegativeButton("بستن", null)
-                .show()
-        } catch (_: Throwable) {
-            CrashLogger.releaseDialogAttempt()
+    private fun applyInsetsListener() {
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                topInset = bars.top
+                bottomInset = bars.bottom
+                sideInset = Math.max(bars.left, bars.right)
+            } else {
+                @Suppress("DEPRECATION")
+                topInset = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                bottomInset = insets.systemWindowInsetBottom
+                sideInset = 0
+            }
+            layoutWidgets()
+            insets
+        }
+        root.requestApplyInsets()
+    }
+
+    private fun layoutWidgets() {
+        if (!::topBar.isInitialized) return
+        val side = sideInset + dp(12)
+
+        // نوار بالا
+        val tb = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            topMargin = topInset + dp(10)
+            marginStart = if (landscape) sideInset + dp(16) else side
+            marginEnd = if (landscape) sideInset + dp(16) else side
+        }
+        topBar.layoutParams = tb
+
+        // بنر هشدار
+        val ab = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            topMargin = topInset + if (landscape) dp(70) else dp(76)
+        }
+        alertBanner.layoutParams = ab
+
+        if (landscape) {
+            // —— چیدمان افقی خودرو (1024×600): دکمه‌های لمسی درشت کنار، سرعت‌سنج خوانا
+            gauge.layoutParams = FrameLayout.LayoutParams(dp(146), dp(146)).apply {
+                gravity = Gravity.BOTTOM or Gravity.END
+                bottomMargin = bottomInset + dp(12)
+                marginEnd = sideInset + dp(18)
+            }
+            driveButton.layoutParams = FrameLayout.LayoutParams(dp(190), dp(58)).apply {
+                gravity = Gravity.BOTTOM or Gravity.START
+                bottomMargin = bottomInset + dp(92)
+                marginStart = sideInset + dp(18)
+            }
+            driveButtonText.textSize = 15f
+            recordButton.layoutParams = LinearLayout.LayoutParams(dp(68), dp(68))
+            (recordButton.getChildAt(0) as ImageView).layoutParams =
+                FrameLayout.LayoutParams(dp(30), dp(30)).apply { gravity = Gravity.CENTER }
+            recordWrap.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.START
+                bottomMargin = bottomInset + dp(12)
+                marginStart = sideInset + dp(24)
+            }
+            (recordWrap.getChildAt(1) as TextView).textSize = 12f
+            attribution.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = bottomInset + dp(2)
+            }
+            alertText.textSize = 15f
+            streetTitle.textSize = 16.5f
+            alertBanner.setPadding(dp(18), dp(10), dp(18), dp(10))
+            (alertBanner.getChildAt(0) as ImageView).layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+        } else {
+            // —— چیدمان عمودی گوشی: سرعت‌سنج گوشهٔ پایین چپ، ثبت سریع پایین راست، دکمهٔ رانندگی وسط
+            gauge.layoutParams = FrameLayout.LayoutParams(dp(112), dp(116)).apply {
+                gravity = Gravity.BOTTOM or Gravity.END
+                bottomMargin = bottomInset + dp(14)
+                marginEnd = side
+            }
+            driveButton.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = bottomInset + dp(22)
+            }
+            driveButtonText.textSize = 12.5f
+            recordButton.layoutParams = LinearLayout.LayoutParams(dp(58), dp(58))
+            (recordButton.getChildAt(0) as ImageView).layoutParams =
+                FrameLayout.LayoutParams(dp(26), dp(26)).apply { gravity = Gravity.CENTER }
+            recordWrap.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.START
+                bottomMargin = bottomInset + dp(16)
+                marginStart = side
+            }
+            (recordWrap.getChildAt(1) as TextView).textSize = 10.5f
+            attribution.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                bottomMargin = bottomInset + dp(2)
+            }
+            alertText.textSize = 12.5f
+            streetTitle.textSize = 15.5f
+            alertBanner.setPadding(dp(14), dp(8), dp(14), dp(8))
+            (alertBanner.getChildAt(0) as ImageView).layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+        }
+        // تنظیمات ممکن است باز باشد؛ margins کارت را به‌روز کن
+        settingsOverlay?.let { scrim ->
+            (scrim as? ViewGroup)?.getChildAt(0)?.let { card ->
+                (card.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                    lp.marginStart = dp(10); lp.marginEnd = dp(10)
+                    lp.bottomMargin = bottomInset + dp(10)
+                    card.layoutParams = lp
+                }
+            }
         }
     }
 
-    private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
-
-    companion object {
-        const val REQ_LOCATION = 2701
-        const val SAMPLE_ID = "sample-tehran"
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 }
