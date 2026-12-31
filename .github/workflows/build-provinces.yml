@@ -1,0 +1,87 @@
+name: Build offline province maps (31 provinces)
+
+on:
+  workflow_dispatch:
+    inputs:
+      province:
+        description: "شناسهٔ استان‌ها با ویرگول (مثل tehran,qom) یا all برای هر ۳۱ استان + نمونه"
+        required: true
+        default: "all"
+      publish_release:
+        description: "انتشار بسته‌های ساخته‌شده در گیت‌هاب ریلیز provinces-v1 (فقط برای all)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pyosmium
+        run: python3 -m pip install --upgrade pip osmium
+
+      - name: Cache Geofabrik Iran extract
+        uses: actions/cache@v4
+        with:
+          path: iran-latest.osm.pbf
+          key: geofabrik-iran-${{ github.run_id }}
+          restore-keys: geofabrik-iran-
+
+      - name: Download Iran OSM extract (Geofabrik, ODbL)
+        run: |
+          if [ ! -f iran-latest.osm.pbf ]; then
+            curl -fL --retry 3 -o iran-latest.osm.pbf https://download.geofabrik.de/asia/iran/iran-latest.osm.pbf
+          fi
+          ls -lh iran-latest.osm.pbf
+
+      - name: Build .irnav packages
+        run: |
+          python3 tools/build_provinces.py \
+            --pbf iran-latest.osm.pbf \
+            --out packages \
+            --province "${{ github.event.inputs.province }}" \
+            --update-catalog
+
+      - name: Upload packages artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: irnav-packages-${{ github.run_id }}
+          path: |
+            packages/*.irnav
+            data/provinces.json
+            data/manifest.json
+          retention-days: 14
+
+      - name: Publish release assets (provinces-v1)
+        if: ${{ github.event.inputs.publish_release == 'true' && github.event.inputs.province == 'all' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view provinces-v1 >/dev/null 2>&1; then
+            gh release create provinces-v1 --title "بسته‌های نقشهٔ آفلاین ۳۱ استان ایران (v1)" \
+              --notes "بسته‌های برداری .irnav ساخته‌شده از Geofabrik ایران (اوپن‌استریت‌مپ، ODbL) — شامل خیابان‌ها، پارک‌ها، دست‌اندازها و دوربین‌های سرعت. ساخت با گردش‌کار build-provinces.yml"
+          fi
+          gh release upload provinces-v1 packages/*.irnav --clobber
+
+      - name: Commit refreshed catalog
+        if: ${{ github.event.inputs.province == 'all' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/provinces.json data/manifest.json app/src/main/assets/provinces.json app/src/main/assets/manifest.json app/src/main/assets/sample-tehran.irnav
+          if ! git diff --cached --quiet; then
+            git commit -m "به‌روزرسانی کاتالوگ و بسته‌های ۳۱ استان از اکشن build-provinces"
+            git push
+          fi

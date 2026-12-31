@@ -1,0 +1,16 @@
+# خروجی‌های ساخت
+build/
+app/build/
+.gradle/
+.kotlin/
+local.properties
+*.log
+.idea/
+*.iml
+captures/
+
+# بسته‌های خام OSM و خروجی خط تولید (روی GitHub Releases منتشر می‌شوند)
+iran-latest.osm.pbf
+packages/
+*.spool
+*.part
