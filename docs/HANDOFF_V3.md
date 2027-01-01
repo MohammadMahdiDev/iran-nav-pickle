@@ -95,7 +95,7 @@
     - `Theme.kt`: `FIROOZEH_ZAR` (پیش‌فرض `byId`) و `NIGHT_GLASS`، اول `Themes.ALL`؛ فیلدهای تازهٔ اختیاری `bannerStart/End/Border/Text/Text2`، `iconBg/iconFg`، `chipBg/chipText` (null = رفتار قدیمی). رنگ‌های نقشه همه ۶ رقمی (MapLibre).
     - `MainActivity`: pref یک‌بارهٔ `theme_v37_applied` → `firoozeh_zar`. بنر: رنگ‌ها از تم؛ `navBanner` اکنون ظرف عمودی (کارت بنر + چیپ `navThen` «سپس » + `nextStep.text`، پنهان برای ARRIVE و خارج از مسیر). کارت پایین: `summaryParts`/`setEta` (زمان درشت accent + «مسافت — رسیدن»)؛ حین مسیریابی «نمای کلی مسیر» (`fitRoute`) پرشده و «پایان» قرمز (`dangerButton`). FABها همان ۵۶dp گرد.
     - `SpeedometerView`: وقتی `limitKmh > 0` و موقعیت هست، تابلوی گرد سفید با حاشیهٔ قرمز بالا-راست (ارقام با `drawSpeedDigits`) و دایره کمی کوچک‌تر؛ کپشن «محدودیت N» در آن حالت «سرعت» می‌شود.
-    - روی گوشی تست نشده.
+    - کامیت 1407c6b → android-v3 **run #23 (53185996864) سبز در تلاش اول** → ریلیز `app-v3.7.0`: arm64 38,401,378 B، v7a 35,245,692 B، universal 46,845,638 B (هر سه ۴ بایت کمتر از 3.6.2). روی گوشی تست نشده.
 
 ## آخرین وضعیت
 - v3.7.0: طرح گرافیکی «فیروزه و زر» (روز) + «شب شیشه‌ای» (شب)، چیپ «سپس»، تابلوی محدودیت سرعت (بخش ۳۶). روی گوشی تست نشده.
