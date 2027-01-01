@@ -17,9 +17,11 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import ir.mahdi.irannav.R
 import ir.mahdi.irannav.core.PersianFormat
 import ir.mahdi.irannav.search.PlaceHit
 import ir.mahdi.irannav.search.SearchIndex
@@ -55,20 +57,33 @@ class SearchPanel(
     private fun c(hex: String) = Color.parseColor(hex)
 
     init {
-        setBackgroundColor(c("#E6000000"))
+        // v3.6.0: صفحهٔ جستجوی تازه — زمینهٔ تم، نوار جستجوی شناور با سایه، فهرست نتایج روی کارت
+        setBackgroundColor(c(theme.background))
         isClickable = true
         val col = LinearLayout(context)
         col.orientation = LinearLayout.VERTICAL
         col.layoutDirection = View.LAYOUT_DIRECTION_RTL
         col.setPadding(dp(14), dp(14), dp(14), dp(8))
+        val head = TextView(context)
+        head.text = "جستجو"
+        head.textSize = 24f
+        head.typeface = fontBold
+        head.setTextColor(c(theme.uiText))
+        head.setPadding(dp(6), dp(4), dp(6), dp(10))
+        col.addView(head)
 
         val bar = LinearLayout(context)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.background = GradientDrawable().apply {
-            cornerRadius = dp(24).toFloat(); setColor(c(theme.uiSurface)); setStroke(dp(1), c(theme.glassBorder))
+            cornerRadius = dp(28).toFloat(); setColor(c(theme.card)); setStroke(dp(1), c(theme.divider))
         }
-        bar.setPadding(dp(16), 0, dp(6), 0)
+        bar.elevation = dp(6).toFloat()
+        bar.setPadding(dp(14), 0, dp(4), 0)
+        val glass = ImageView(context)
+        glass.setImageResource(R.drawable.ic_search)
+        glass.setColorFilter(c(theme.accent))
+        bar.addView(glass, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(8) })
         input.hint = hint
         input.setHintTextColor(c(theme.uiTextDim))
         input.setTextColor(c(theme.uiText))
@@ -90,15 +105,16 @@ class SearchPanel(
         close.textSize = 18f
         close.setTextColor(c(theme.uiText))
         close.gravity = Gravity.CENTER
-        close.contentDescription = "بستن"
+        close.contentDescription = "بستن جستجو"
+        close.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c(theme.glass)) }
         close.setOnClickListener { dismiss() }
-        bar.addView(close, LinearLayout.LayoutParams(dp(44), dp(44)))
-        col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+        bar.addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
+        col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
 
-        status.setTextColor(c(theme.uiTextDim))
+        status.setTextColor(c(theme.accent))
         status.textSize = 13f
-        status.typeface = font
-        status.setPadding(dp(8), dp(10), dp(8), dp(4))
+        status.typeface = fontBold
+        status.setPadding(dp(8), dp(16), dp(8), dp(8))
         status.text = "نام مکان را بنویسید (آفلاین، از نقشه‌های نصب‌شده)"
         col.addView(status)
         status.setOnLongClickListener {
@@ -110,10 +126,17 @@ class SearchPanel(
 
         val list = ListView(context)
         list.adapter = adapter
-        list.divider = GradientDrawable().apply { setColor(c(theme.glassBorder)) }
+        list.divider = GradientDrawable().apply { setColor(c(theme.divider)) }
         list.dividerHeight = 1
         list.setOnItemClickListener { _, _, pos, _ -> results.getOrNull(pos)?.let { hideKeyboard(); onPick(it) } }
-        col.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // v3.6.0: فهرست روی کارت گوشه‌گرد با سایه
+        val listCard = FrameLayout(context)
+        listCard.background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(c(theme.card)); setStroke(dp(1), c(theme.divider)) }
+        listCard.elevation = dp(3).toFloat()
+        listCard.clipToOutline = true
+        listCard.setPadding(0, dp(4), 0, dp(4))
+        listCard.addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        col.addView(listCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = dp(6) })
         addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         showHistory()
     }
@@ -172,19 +195,33 @@ class SearchPanel(
         override fun getItem(p: Int) = results[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, convert: View?, parent: ViewGroup?): View {
+            // v3.6.0: ردیف تازه — نشان گرد نوع مکان، نام و نوع، فاصله در انتها؛ حداقل ارتفاع ۶۴dp
             val row = (convert as? LinearLayout) ?: LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                addView(TextView(context).apply { textSize = 16f; typeface = fontBold; setTextColor(c(theme.uiText)); textDirection = View.TEXT_DIRECTION_RTL })
-                addView(TextView(context).apply { textSize = 12.5f; typeface = font; setTextColor(c(theme.uiTextDim)); textDirection = View.TEXT_DIRECTION_RTL })
+                minimumHeight = dp(64)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                addView(TextView(context).apply {
+                    gravity = Gravity.CENTER; textSize = 16f; typeface = fontBold; setTextColor(c(theme.accent))
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c(theme.accentSoft)) }
+                }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                val txt = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                txt.addView(TextView(context).apply { textSize = 16f; typeface = fontBold; setTextColor(c(theme.uiText)); textDirection = View.TEXT_DIRECTION_RTL; maxLines = 1 })
+                txt.addView(TextView(context).apply { textSize = 12.5f; typeface = font; setTextColor(c(theme.uiTextDim)); textDirection = View.TEXT_DIRECTION_RTL; maxLines = 1 })
+                addView(txt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
+                addView(TextView(context).apply { textSize = 12.5f; typeface = fontBold; setTextColor(c(theme.uiTextDim)) })
             }
             val h = results[p]
-            (row.getChildAt(0) as TextView).text = h.title
-            val sub = StringBuilder(SearchRank.typeFa(h.type))
-            if (h.distanceM >= 0) sub.append(" · ").append(PersianFormat.distance(h.distanceM))
+            val typeFa = SearchRank.typeFa(h.type)
+            (row.getChildAt(0) as TextView).text = typeFa.trim().take(1).ifEmpty { "•" }
+            val txt = row.getChildAt(1) as LinearLayout
+            (txt.getChildAt(0) as TextView).text = h.title
+            val sub = StringBuilder(typeFa)
             if (h.nameEn.isNotEmpty() && h.nameEn != h.title) sub.append(" · ").append(h.nameEn)
-            (row.getChildAt(1) as TextView).text = sub
+            (txt.getChildAt(1) as TextView).text = sub
+            (row.getChildAt(2) as TextView).text = if (h.distanceM >= 0) PersianFormat.distance(h.distanceM) else ""
+            row.contentDescription = h.title + "، " + typeFa + if (h.distanceM >= 0) "، " + PersianFormat.distance(h.distanceM) else ""
             return row
         }
     }

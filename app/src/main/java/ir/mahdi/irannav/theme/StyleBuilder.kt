@@ -58,17 +58,18 @@ object StyleBuilder {
 
     /** عرض بدنهٔ هر کلاس راه بر حسب زوم (پیکسل منطقی) */
     private val ROAD_WIDTHS: Map<String, List<Pair<Number, Number>>> = mapOf(
-        "path" to listOf(11 to 0.5, 14 to 1.0, 16 to 2.2, 18 to 4.2),
+        // v3.6.0: سلسله‌مراتب واضح‌تر — راه‌های فرعی کمی باریک‌تر، شریانی‌ها در زوم میانی پهن‌تر
+        "path" to listOf(11 to 0.4, 14 to 0.9, 16 to 1.8, 18 to 3.6),
         "track" to listOf(12 to 0.6, 15 to 1.4, 16 to 2.4, 18 to 5.0),
         "service" to listOf(13 to 0.8, 15 to 1.8, 16 to 3.1, 18 to 7.0),
         "living" to listOf(13 to 1.0, 15 to 2.2, 16 to 3.9, 18 to 9.0),
-        "residential" to listOf(12 to 0.6, 13 to 1.4, 14 to 2.3, 15 to 3.7, 16 to 6.4, 18 to 15.0),
+        "residential" to listOf(12 to 0.5, 13 to 1.2, 14 to 2.1, 15 to 3.5, 16 to 6.2, 18 to 15.0),
         "pedestrian" to listOf(13 to 0.9, 15 to 2.0, 16 to 4.0, 18 to 9.0),
         "tertiary" to listOf(12 to 0.9, 13 to 1.8, 14 to 2.9, 15 to 4.7, 16 to 8.3, 18 to 19.0),
         "secondary" to listOf(10 to 0.4, 11 to 0.7, 12 to 1.4, 13 to 2.2, 14 to 3.5, 15 to 5.7, 16 to 10.4, 18 to 24.0),
-        "primary" to listOf(8 to 0.35, 9 to 0.5, 10 to 0.7, 11 to 1.2, 12 to 1.8, 13 to 2.8, 14 to 4.3, 15 to 7.1, 16 to 12.6, 18 to 30.0),
-        "trunk" to listOf(7 to 0.4, 8 to 0.5, 9 to 0.7, 10 to 1.2, 11 to 1.9, 12 to 2.8, 13 to 4.1, 14 to 6.1, 15 to 9.8, 16 to 16.2, 18 to 36.0),
-        "motorway" to listOf(7 to 0.5, 8 to 0.6, 9 to 0.8, 10 to 1.4, 11 to 2.2, 12 to 3.2, 13 to 4.7, 14 to 7.1, 15 to 11.3, 16 to 18.6, 18 to 40.0),
+        "primary" to listOf(8 to 0.4, 9 to 0.6, 10 to 0.9, 11 to 1.5, 12 to 2.2, 13 to 3.3, 14 to 4.9, 15 to 7.8, 16 to 13.2, 18 to 30.0),
+        "trunk" to listOf(7 to 0.5, 8 to 0.7, 9 to 0.9, 10 to 1.5, 11 to 2.3, 12 to 3.3, 13 to 4.7, 14 to 6.8, 15 to 10.5, 16 to 16.8, 18 to 36.0),
+        "motorway" to listOf(7 to 0.6, 8 to 0.8, 9 to 1.1, 10 to 1.7, 11 to 2.6, 12 to 3.7, 13 to 5.3, 14 to 7.7, 15 to 12.0, 16 to 19.2, 18 to 40.0),
     )
 
     private val ROAD_DRAW_ORDER = listOf(
@@ -514,12 +515,13 @@ object StyleBuilder {
         layers.put(obj(
             "id" to "route-casing", "type" to "line", "source" to "route",
             "layout" to obj("line-cap" to "round", "line-join" to "round"),
-            "paint" to obj("line-color" to "#CC0B0A12", "line-width" to zoomStops(listOf(8 to 4, 14 to 9, 18 to 18)))
+            // v3.6.0: لبهٔ مسیر سفید در تم روشن و تیره در تم شب؛ مسیر پهن‌تر و خواناتر
+            "paint" to obj("line-color" to (if (theme.isDark) "#E6000000" else "#FFFFFF"), "line-width" to zoomStops(listOf(8 to 5, 14 to 11, 18 to 22)))
         ))
         layers.put(obj(
             "id" to "route-line", "type" to "line", "source" to "route",
             "layout" to obj("line-cap" to "round", "line-join" to "round"),
-            "paint" to obj("line-color" to theme.accent, "line-width" to zoomStops(listOf(8 to 2.5, 14 to 6, 18 to 13)))
+            "paint" to obj("line-color" to theme.accent, "line-width" to zoomStops(listOf(8 to 3, 14 to 7, 18 to 15)))
         ))
         layers.put(obj(
             "id" to "pin-halo", "type" to "circle", "source" to "pin",

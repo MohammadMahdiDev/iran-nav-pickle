@@ -170,6 +170,10 @@ class MainActivity : Activity() {
         }
 
         prefs = getSharedPreferences("irannav_v2", MODE_PRIVATE)
+        // v3.6.0: یک بار پس از به‌روزرسانی، تم تازهٔ «روز روشن» فعال می‌شود تا ظاهر تازه دیده شود (بعد انتخاب کاربر حفظ است)
+        if (!prefs.getBoolean("theme_v36_applied", false)) {
+            prefs.edit().putString("theme_id", Themes.NOON_CLEAR.id).putBoolean("theme_v36_applied", true).apply()
+        }
         theme = Themes.byId(prefs.getString("theme_id", null))
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // v3: نمایش افقی (مانیتور خودرو ۱۰۲۴×۶۰۰) همیشه با حالت رانندگی سه‌بعدی شروع می‌شود؛
@@ -504,7 +508,7 @@ class MainActivity : Activity() {
             streetCaption.text = "خیابان فعلی"
         } else if (!currentStreet.isNotEmpty()) {
             streetTitle.text = if (hasFix) "نام خیابان پیدا نشد" else "در حال یافتن موقعیت…"
-            streetCaption.text = "مسیریاب آفلاین ایران"
+            streetCaption.text = "کجا می‌روید؟ · مسیریاب آفلاین"
         }
 
         // هشدار دست‌انداز / دوربین نزدیک
@@ -1213,23 +1217,31 @@ class MainActivity : Activity() {
     private fun openSettings() {
         if (settingsOverlay != null) return
         val scrim = FrameLayout(this)
-        scrim.setBackgroundColor(Color.parseColor("#99000000"))
+        scrim.setBackgroundColor(Color.parseColor("#80000000"))
         scrim.setOnClickListener { closeSettings() }
 
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
         card.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        card.background = roundedBg(Color.parseColor(theme.uiSurface), 24f, Color.parseColor(theme.glassBorder), 1f)
-        card.setPadding(dp(18), dp(16), dp(18), dp(14))
+        // v3.6.0: تنظیمات در عمودی = bottom sheet با دستگیره؛ در افقی کارت شناور
+        if (landscape) styleCard(card, 26f)
+        else { card.background = sheetBg(Color.parseColor(theme.card), 28f, Color.parseColor(theme.divider)); card.elevation = dp(16).toFloat() }
+        card.setPadding(dp(20), dp(10), dp(20), dp(14) + if (landscape) 0 else bottomInset)
         card.setOnClickListener { }
+        if (!landscape) {
+            val handle = View(this)
+            handle.background = roundedBg(Color.parseColor(theme.uiTextDim), 3f, 0, 0f)
+            handle.alpha = 0.45f
+            card.addView(handle, LinearLayout.LayoutParams(dp(40), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) })
+        }
 
         val header = LinearLayout(this)
         header.orientation = LinearLayout.HORIZONTAL
         header.gravity = Gravity.CENTER_VERTICAL
         val title = TextView(this)
-        title.text = "تنظیمات و تم نقشه"
+        title.text = "تنظیمات"
         title.setTextColor(Color.parseColor(theme.uiText))
-        title.textSize = 17f
+        title.textSize = 22f
         title.setTypeface(resources.getFont(R.font.vazirmatn_bold))
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val close = ImageView(this)
@@ -1254,11 +1266,12 @@ class MainActivity : Activity() {
             row.gravity = Gravity.CENTER_VERTICAL
             row.layoutDirection = View.LAYOUT_DIRECTION_RTL
             val selected = t.id == theme.id
-            row.background = roundedBg(
-                if (selected) blend(Color.parseColor(t.uiSurface), Color.parseColor(t.accent), 0.16f) else Color.TRANSPARENT,
-                16f, if (selected) Color.parseColor(t.accent) else Color.TRANSPARENT, 1.2f
-            )
-            row.setPadding(dp(10), dp(9), dp(10), dp(9))
+            // v3.6.0: هر تم یک کارت پیش‌نمایش با رنگ‌های خودش
+            row.background = roundedBg(Color.parseColor(t.card), 18f,
+                if (selected) Color.parseColor(t.accent) else Color.parseColor(t.divider), if (selected) 2f else 1f)
+            row.elevation = dp(if (selected) 4 else 1).toFloat()
+            row.minimumHeight = dp(64)
+            row.setPadding(dp(12), dp(10), dp(12), dp(10))
 
             val swatch = View(this)
             swatch.background = GradientDrawable().apply {
@@ -1267,7 +1280,7 @@ class MainActivity : Activity() {
                 gradientType = GradientDrawable.SWEEP_GRADIENT
                 setStroke(dp(1), Color.parseColor(t.glassBorder))
             }
-            row.addView(swatch, LinearLayout.LayoutParams(dp(34), dp(34)))
+            row.addView(swatch, LinearLayout.LayoutParams(dp(40), dp(40)))
 
             val txtCol = LinearLayout(this)
             txtCol.orientation = LinearLayout.VERTICAL
@@ -1370,7 +1383,8 @@ class MainActivity : Activity() {
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             marginStart = dp(10); marginEnd = dp(10)
-            bottomMargin = bottomInset + dp(10)
+            bottomMargin = if (landscape) bottomInset + dp(10) else 0
+            if (!landscape) { marginStart = 0; marginEnd = 0 }
         }
         // v3.1: در افقی ۱۰۲۴×۶۰۰ کارت بلندتر از صفحه می‌شد؛ داخل ScrollView و با پهنای محدود
         val scroll = ScrollView(this)
@@ -1504,7 +1518,7 @@ class MainActivity : Activity() {
         titleCol.orientation = LinearLayout.VERTICAL
         titleCol.setPadding(dp(10), 0, 0, 0)
         streetCaption = TextView(this)
-        streetCaption.text = "مسیریاب آفلاین ایران"
+        streetCaption.text = "کجا می‌روید؟ · مسیریاب آفلاین"
         streetCaption.textSize = 10f
         streetCaption.setTextColor(Color.parseColor(theme.uiTextDim))
         streetTitle = TextView(this)
@@ -1516,8 +1530,8 @@ class MainActivity : Activity() {
         titleCol.addView(streetCaption)
         titleCol.addView(streetTitle)
         pill.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        pill.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.glassBorder), 1f)
-        topBar.addView(pill, LinearLayout.LayoutParams(0, dp(54), 1f))
+        pill.background = roundedBg(Color.parseColor(theme.card), 28f, Color.parseColor(theme.divider), 1f)
+        topBar.addView(pill, LinearLayout.LayoutParams(0, dp(56), 1f))
         pill.isClickable = true
         pill.contentDescription = "جستجوی مکان"
         pill.setOnClickListener { openSearch() }
@@ -1640,7 +1654,7 @@ class MainActivity : Activity() {
     private fun applyThemeToUi() {
         if (!::overlay.isInitialized) return
         root.setBackgroundColor(Color.parseColor(theme.background))
-        pill.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.glassBorder), 1f)
+        pill.background = roundedBg(Color.parseColor(theme.card), 28f, Color.parseColor(theme.divider), 1f)
         modeButton.background = roundedBg(Color.parseColor(theme.glass), 28f, Color.parseColor(theme.divider), 1f)
         settingsButton.background = roundedBg(Color.parseColor(theme.glass), 28f, Color.parseColor(theme.divider), 1f)
         // v3.6.0: سایهٔ یکسان برای FABها و نوار جستجو
@@ -1828,8 +1842,9 @@ class MainActivity : Activity() {
         settingsOverlay?.let { scrim ->
             (scrim as? ViewGroup)?.getChildAt(0)?.let { card ->
                 (card.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                    lp.marginStart = dp(10); lp.marginEnd = dp(10)
-                    lp.bottomMargin = bottomInset + dp(10)
+                    // v3.6.0: در عمودی bottom sheet لبه‌به‌لبه
+                    lp.marginStart = if (landscape) dp(10) else 0; lp.marginEnd = if (landscape) dp(10) else 0
+                    lp.bottomMargin = if (landscape) bottomInset + dp(10) else 0
                     card.layoutParams = lp
                 }
             }
