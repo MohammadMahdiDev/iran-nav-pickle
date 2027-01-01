@@ -92,6 +92,9 @@ object StyleBuilder {
         "attraction", "museum"
     )
 
+    /** منبع MBTiles اضافی (نقشهٔ آفلاین یک استان) که کنار منبع پایهٔ تهران رسم می‌شود. */
+    data class ExtraSource(val id: String, val mbtilesUrl: String, val bounds: DoubleArray, val minzoom: Int, val maxzoom: Int)
+
     fun build(
         theme: MapTheme,
         mbtilesUrl: String,
@@ -100,7 +103,8 @@ object StyleBuilder {
         bounds: DoubleArray,
         centerLon: Double,
         centerLat: Double,
-        initialZoom: Double = 14.6
+        initialZoom: Double = 14.6,
+        extraSources: List<ExtraSource> = emptyList()
     ): String {
         val style = JSONObject()
         style.put("version", 8)
@@ -127,6 +131,15 @@ object StyleBuilder {
             "bounds" to ja(bounds[0], bounds[1], bounds[2], bounds[3]),
             "attribution" to "© OpenStreetMap contributors (ODbL)"
         ))
+        for (x in extraSources) {
+            sources.put("prov-${x.id}", obj(
+                "type" to "vector",
+                "tiles" to ja(x.mbtilesUrl),
+                "minzoom" to x.minzoom,
+                "maxzoom" to x.maxzoom,
+                "bounds" to ja(x.bounds[0], x.bounds[1], x.bounds[2], x.bounds[3])
+            ))
+        }
         sources.put("manual", obj(
             "type" to "geojson",
             "data" to obj("type" to "FeatureCollection", "features" to JSONArray())
@@ -517,7 +530,28 @@ object StyleBuilder {
             )
         ))
 
-        style.put("layers", layers)
+        style.put("layers", withExtraSources(layers, extraSources))
         return style.toString()
+    }
+
+    /**
+     * هر لایهٔ منبع «base» برای هر استانِ نصب‌شده یک‌بار دیگر (با همان اسکیما و سبک) درست پس از خودش
+     * تکرار می‌شود تا ترتیب رسم (پهنه ← راه ← برچسب) میان همهٔ منابع یکسان بماند.
+     */
+    private fun withExtraSources(layers: JSONArray, extras: List<ExtraSource>): JSONArray {
+        if (extras.isEmpty()) return layers
+        val out = JSONArray()
+        for (i in 0 until layers.length()) {
+            val l = layers.getJSONObject(i)
+            out.put(l)
+            if (l.optString("source") != "base") continue
+            for (x in extras) {
+                val copy = JSONObject(l.toString())
+                copy.put("id", l.getString("id") + "@" + x.id)
+                copy.put("source", "prov-${x.id}")
+                out.put(copy)
+            }
+        }
+        return out
     }
 }

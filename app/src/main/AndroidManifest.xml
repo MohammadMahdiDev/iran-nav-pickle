@@ -44,5 +44,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".offline.OfflineMapsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false"
+            android:label="نقشه‌های آفلاین استان‌ها"
+            android:theme="@style/IranNavTheme"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
     </application>
 </manifest>

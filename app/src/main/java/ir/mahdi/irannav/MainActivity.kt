@@ -45,6 +45,8 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import ir.mahdi.irannav.core.Geo
+import ir.mahdi.irannav.offline.OfflineMapsActivity
+import ir.mahdi.irannav.offline.ProvinceStore
 import ir.mahdi.irannav.core.MANUAL_KIND_CAMERA
 import ir.mahdi.irannav.core.MANUAL_KIND_HAZARD
 import ir.mahdi.irannav.core.ManualPoint
@@ -64,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var assets: MapAssets
     private lateinit var manualStore: ManualPointStore
     private var mapInfo: MapAssets.MapInfo? = null
+    private var styleProvincesVersion = -1
 
     private lateinit var mapView: MapView
     private var map: MapLibreMap? = null
@@ -154,6 +157,7 @@ class MainActivity : Activity() {
         drivingMode = if (landscape) true else prefs.getBoolean("driving_mode_port", false)
         assets = MapAssets(this)
         mapInfo = assets.ensureInstalled()
+        ProvinceStore.init(this)
         manualStore = ManualPointStore(File(filesDir, "manual_points.json"))
 
         MapLibre.getInstance(applicationContext)
@@ -192,7 +196,11 @@ class MainActivity : Activity() {
     }
 
     override fun onStart() { super.onStart(); mapView.onStart() }
-    override fun onResume() { super.onResume(); mapView.onResume(); if (hasLocationPermission()) startLocation() }
+    override fun onResume() {
+        super.onResume(); mapView.onResume(); if (hasLocationPermission()) startLocation()
+        // v3.1: پس از نصب/حذف نقشهٔ استان در صفحهٔ مدیریت، استایل با منابع تازه بازسازی می‌شود
+        if (styleLoaded && styleProvincesVersion != ProvinceStore.installedVersion) loadStyle()
+    }
     override fun onPause() { super.onPause(); mapView.onPause() }
     override fun onStop() { super.onStop(); mapView.onStop() }
     override fun onDestroy() { stopLocation(); mapView.onDestroy(); super.onDestroy() }
@@ -224,7 +232,11 @@ class MainActivity : Activity() {
             spriteUrl = assets.spriteUrl,
             bounds = info.bounds,
             centerLon = info.centerLon,
-            centerLat = info.centerLat
+            centerLat = info.centerLat,
+            extraSources = ProvinceStore.installed().values.map {
+                StyleBuilder.ExtraSource(it.id, "mbtiles://" + ProvinceStore.fileFor(it.id, it.fileName).absolutePath,
+                    doubleArrayOf(it.minLon, it.minLat, it.maxLon, it.maxLat), it.minzoom, it.maxzoom)
+            }.also { styleProvincesVersion = ProvinceStore.installedVersion }
         )
     }
 
@@ -633,6 +645,20 @@ class MainActivity : Activity() {
             card.addView(row, lp)
         }
 
+        val offline = TextView(this)
+        offline.text = "مدیریت نقشه‌های آفلاین ۳۱ استان"
+        offline.textSize = 14.5f
+        offline.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        offline.gravity = Gravity.CENTER
+        offline.setTextColor(Color.parseColor("#1A1622"))
+        offline.background = roundedBg(Color.parseColor(theme.accent), 16f, Color.parseColor(theme.glassBorder), 1f)
+        offline.setPadding(dp(12), dp(11), dp(12), dp(11))
+        offline.setOnClickListener {
+            closeSettings()
+            startActivity(android.content.Intent(this, OfflineMapsActivity::class.java))
+        }
+        card.addView(offline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+
         val about = TextView(this)
         about.text = "موتور نقشه: MapLibre Native (OpenGL ES 2) · کاشی‌های برداری واقعی MBTiles آفلاین\nداده‌های نقشه © مشارکت‌کنندگان OpenStreetMap (ODbL)"
         about.setTextColor(Color.parseColor(theme.uiTextDim))
@@ -648,7 +674,14 @@ class MainActivity : Activity() {
             marginStart = dp(10); marginEnd = dp(10)
             bottomMargin = bottomInset + dp(10)
         }
-        scrim.addView(card, cardLp)
+        // v3.1: در افقی ۱۰۲۴×۶۰۰ کارت بلندتر از صفحه می‌شد؛ داخل ScrollView و با پهنای محدود
+        val scroll = ScrollView(this)
+        scroll.isFillViewport = false
+        scroll.addView(card)
+        if (landscape) { cardLp.width = dp(560) }
+        cardLp.topMargin = topInset + dp(10)
+        card.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        scrim.addView(scroll, cardLp)
         overlay.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         settingsOverlay = scrim
     }
