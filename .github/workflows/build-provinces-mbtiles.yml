@@ -1,7 +1,7 @@
 name: Build offline province MBTiles (31 provinces, matrix)
 
 # کاشی‌های برداری MVT در MBTiles برای هر ۳۱ استان با همان اسکیما/لایه‌های نقشهٔ تهران (tools/build_mbtiles.py)
-# ساخت موازی با matrix، PBF ژئوفابریک یک‌بار دانلود و cache می‌شود، خروجی در ریلیز provinces-v2 + manifest.
+# ساخت موازی با matrix، PBF ژئوفابریک یک‌بار دانلود و cache می‌شود، خروجی در ریلیز provinces-v3 + manifest.
 on:
   # workflow_dispatch برای فایل‌هایی که روی شاخهٔ پیش‌فرض نیستند ثبت نمی‌شود؛ پس push روی همین فایل هم اجرا را آغاز می‌کند (با مقادیر پیش‌فرض)
   push:
@@ -24,7 +24,7 @@ on:
       tag:
         description: "برچسب ریلیز"
         required: true
-        default: "provinces-v2"
+        default: "provinces-v3"
       publish_release:
         type: boolean
         default: true
@@ -118,6 +118,12 @@ jobs:
           print(pid, "tiles", n, "size MB", round(sz/1e6, 1), "layers", sorted(layers))
           assert n > 100 and "road" in layers, "empty province tiles"
           assert sz < 1_900_000_000, "asset too large for GitHub release"
+          # v3: زوم پایین نباید خالی باشد (راه اصلی/نام شهر در z9)
+          low = set()
+          for (d,) in c.execute("select tile_data from tiles where zoom_level=9"):
+              low |= set(mapbox_vector_tile.decode(gzip.decompress(d)).keys())
+          print(pid, "z9 layers", sorted(low))
+          assert "road" in low, "no roads at z9"
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -141,7 +147,7 @@ jobs:
           merge-multiple: true
       - name: Write manifest
         env:
-          TAG: ${{ github.event.inputs.tag || 'provinces-v2' }}
+          TAG: ${{ github.event.inputs.tag || 'provinces-v3' }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, glob, datetime
@@ -164,7 +170,7 @@ jobs:
                           "fileName": f"{p['id']}.mbtiles", "sizeBytes": os.path.getsize(f), "sha256": h.hexdigest(),
                           "url": f"{base}/{p['id']}.mbtiles", "minzoom": st.get("minzoom"), "maxzoom": st.get("maxzoom"),
                           "tiles": st.get("tiles")})
-          m = {"version": 2, "format": "mbtiles-mvt", "tag": tag,
+          m = {"version": 3, "format": "mbtiles-mvt", "tag": tag,
                "generatedAt": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
                "source": "OpenStreetMap via Geofabrik (ODbL)", "provinces": out}
           json.dump(m, open("out/provinces-manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -178,7 +184,7 @@ jobs:
         if: ${{ github.event_name == 'push' || github.event.inputs.publish_release == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || 'provinces-v2' }}
+          TAG: ${{ github.event.inputs.tag || 'provinces-v3' }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --target "$GITHUB_SHA" --title "نقشه‌های برداری آفلاین ۳۱ استان (MBTiles)" \

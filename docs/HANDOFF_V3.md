@@ -30,7 +30,15 @@
 ## وضعیت / باقی‌مانده
 (پس از هر push به‌روز می‌شود — بخش «آخرین وضعیت» پایین را ببین)
 
+## v3.1.1 (دور فعلی — گزارش مالک روی Honor X9b)
+15. **A — کرش شروع:** `MainActivity.applySystemBarAppearance` قبل از `setContentView` صدا زده می‌شد (از `buildUi`) و `window.insetsController` روی اندروید ۱۵ NPE می‌داد. اکنون `window.peekDecorView()` چک می‌شود، از `decor.windowInsetsController` استفاده می‌شود، اگر دکور هنوز attach نشده `decor.post{}` و کل کار در `runCatching`؛ پرچم `uiAttached` پس از `setContentView`.
+16. **B — زوم پایین خالی:** در `tools/build_mbtiles.py` minzoom ها پایین آمد: motorway/trunk 8، primary 9، secondary 10؛ city 7، town 9، village/suburb 11، borough 10؛ rail 10؛ river 10؛ آب >۱km² از 8؛ پارک/جنگل/کاربری >۱km² از 9. ساده‌سازی در z<11 با tol=1.0 و z11–12 با 0.5 (قبلاً 0 = بدون ساده‌سازی). در `StyleBuilder` پهنای راه‌ها از z7، casing، `highway-accent` از 9، `place-city` از 6، `place-area` از 10، `rail` از 10. گردش‌کار استان‌ها → تگ `provinces-v3`، manifest `version: 3`، assert «road در z9». `ProvinceStore` manifest را از `provinces-v3` می‌خواند (اگر نبود، manifest داخل APK)؛ چون sha تغییر می‌کند «به‌روزرسانی» نمایش داده می‌شود. دلیل «بریده‌بودن» تهران/البرز همان خالی‌بودن z8–10 بود (استخراج bbox-ی و هم‌پوشان است).
+17. نسخه 3.1.1 / 30101، یادداشت `docs/RELEASE_NOTES_V3.1.1.md`.
+
 ## آخرین وضعیت
-- run 53067905073 (کامیت cbf529a) **سبز** و ریلیز `app-v3.1.0` خودکار منتشر شد: arm64-v8a ≈ ۲۸٫۶MB، armeabi-v7a ≈ ۲۵٫۵MB، universal ≈ ۳۷٫۱MB + `speedometer-digits.png` + `glyph-check-regular.png`. versionCode 30100، minSdk 27، گواهی `1a6599f7…` (همان v3.0.0 ← به‌روزرسانی مستقیم). runهای سبز قبلی: 53066742679 (۰ + برچسب‌ها)، 53067200936 (صفحهٔ استان‌ها).
-- ریلیز `provinces-v2`: ۳۱ فایل .mbtiles + `provinces-manifest.json` (≈ ۸۹۴٫۵MB). اگر مرحلهٔ انتشار (هر کدام) با 403 شکست خورد: ریلیز را با PAT بساز و `rerun-failed-jobs` بزن (گردش‌کارها روی ریلیز موجود فقط upload می‌کنند).
-- باقی‌مانده / پیشنهاد: تست واقعی روی Honor X9b و FYT توسط مالک؛ اسکرین‌شات خودکار Robolectric/امولاتور برای افقی 1024×600 API 27 هنوز ساخته نشده (فقط بازبینی کد)؛ دانلود پس‌زمینهٔ واقعی با WorkManager/سرویس پیش‌زمینه؛ با چند استانِ نصب‌شده تعداد لایه‌ها چندبرابر می‌شود (روی ۲ گیگ رم شاید کند) — راه بهتر: ادغام استان‌ها در یک منبع یا نمایش فقط استان‌های نزدیک.
+- کامیت A+B push شد؛ CI `android-v3.yml` و `build-provinces-mbtiles.yml` (provinces-v3) باید اجرا شوند. اگر انتشار با 403 شکست خورد: ریلیز را با PAT بساز و rerun-failed-jobs.
+- پس از سبزشدن provinces-v3: `provinces-manifest.json` ریلیز را در `app/src/main/assets/provinces-manifest.json` کامیت کن.
+- **باقی‌مانده (به ترتیب اولویت):**
+  - **C — جستجوی آفلاین:** در CI برای هر استان `<id>.search.sqlite` (FTS4: name, name:fa, name:en, type, lat, lon) از همان PBF، در manifest (فیلد search: url/sha/size) و دانلود همراه استان؛ برای تهرانِ داخلی هم ساخته شود. UI: نرمال‌سازی فارسی (ي→ی، ك→ک، حذف ZWNJ/اعراب)، فهرست نتایج با نوع و فاصله، لمس → پرواز و پین، دکمهٔ «مسیریابی به اینجا». API 27، رم ۲ گیگ. نسخه 3.2.0.
+  - **D — مسیریابی کامل:** GraphHopper (گراف از پیش ساخته در CI برای هر استان) یا روش سبک‌تر (مثلاً گراف فشردهٔ راه‌ها + A* در Kotlin اگر GraphHopper برای armeabi-v7a/۲ گیگ سنگین بود)؛ خط مسیر، فاصله/زمان، دستورهای فارسی + TTS، مسیریابی مجدد؛ تست واحد.
+  - بقیهٔ موارد قبلی: تست واقعی توسط مالک، WorkManager برای دانلود، ادغام منابع استانی برای رم کم.

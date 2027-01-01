@@ -177,6 +177,7 @@ class MainActivity : Activity() {
 
         buildUi()
         setContentView(root)
+        uiAttached = true
         applyInsetsListener()
         applyThemeToUi()
 
@@ -873,6 +874,8 @@ class MainActivity : Activity() {
         layoutWidgets()
     }
 
+    private var uiAttached = false
+
     private fun applyThemeToUi() {
         if (!::overlay.isInitialized) return
         root.setBackgroundColor(Color.parseColor(theme.background))
@@ -910,24 +913,26 @@ class MainActivity : Activity() {
     }
 
     private fun applySystemBarAppearance() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val controller = window.insetsController ?: return
+        // پیش از setContentView دکور وجود ندارد و window.insetsController روی اندروید ۱۵ NPE می‌دهد.
+        val decor = window.peekDecorView() ?: return
+        if (!decor.isAttachedToWindow && !uiAttached) {
+            decor.post { runCatching { applySystemBarAppearance() } }
+            return
+        }
+        runCatching {
             val light = !theme.isDark
-            var appearance = 0
-            if (light) {
-                appearance = appearance or android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val controller = decor.windowInsetsController ?: return
+                val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                     android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                controller.setSystemBarsAppearance(if (light) mask else 0, mask)
             } else {
-                appearance = appearance or android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS.inv() and 0
+                @Suppress("DEPRECATION")
+                var flags = decor.systemUiVisibility
+                flags = if (light) flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                @Suppress("DEPRECATION")
+                decor.systemUiVisibility = flags
             }
-            controller.setSystemBarsAppearance(appearance, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
-        } else {
-            @Suppress("DEPRECATION")
-            var flags = window.decorView.systemUiVisibility
-            flags = if (!theme.isDark) flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = flags
         }
     }
 

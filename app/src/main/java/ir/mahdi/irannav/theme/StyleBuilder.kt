@@ -65,10 +65,10 @@ object StyleBuilder {
         "residential" to listOf(12 to 0.6, 13 to 1.4, 14 to 2.3, 15 to 3.7, 16 to 6.4, 18 to 15.0),
         "pedestrian" to listOf(13 to 0.9, 15 to 2.0, 16 to 4.0, 18 to 9.0),
         "tertiary" to listOf(12 to 0.9, 13 to 1.8, 14 to 2.9, 15 to 4.7, 16 to 8.3, 18 to 19.0),
-        "secondary" to listOf(11 to 0.7, 12 to 1.4, 13 to 2.2, 14 to 3.5, 15 to 5.7, 16 to 10.4, 18 to 24.0),
-        "primary" to listOf(10 to 0.7, 11 to 1.2, 12 to 1.8, 13 to 2.8, 14 to 4.3, 15 to 7.1, 16 to 12.6, 18 to 30.0),
-        "trunk" to listOf(9 to 0.7, 10 to 1.2, 11 to 1.9, 12 to 2.8, 13 to 4.1, 14 to 6.1, 15 to 9.8, 16 to 16.2, 18 to 36.0),
-        "motorway" to listOf(9 to 0.8, 10 to 1.4, 11 to 2.2, 12 to 3.2, 13 to 4.7, 14 to 7.1, 15 to 11.3, 16 to 18.6, 18 to 40.0),
+        "secondary" to listOf(10 to 0.4, 11 to 0.7, 12 to 1.4, 13 to 2.2, 14 to 3.5, 15 to 5.7, 16 to 10.4, 18 to 24.0),
+        "primary" to listOf(8 to 0.35, 9 to 0.5, 10 to 0.7, 11 to 1.2, 12 to 1.8, 13 to 2.8, 14 to 4.3, 15 to 7.1, 16 to 12.6, 18 to 30.0),
+        "trunk" to listOf(7 to 0.4, 8 to 0.5, 9 to 0.7, 10 to 1.2, 11 to 1.9, 12 to 2.8, 13 to 4.1, 14 to 6.1, 15 to 9.8, 16 to 16.2, 18 to 36.0),
+        "motorway" to listOf(7 to 0.5, 8 to 0.6, 9 to 0.8, 10 to 1.4, 11 to 2.2, 12 to 3.2, 13 to 4.7, 14 to 7.1, 15 to 11.3, 16 to 18.6, 18 to 40.0),
     )
 
     private val ROAD_DRAW_ORDER = listOf(
@@ -195,7 +195,7 @@ object StyleBuilder {
 
         layers.put(obj(
             "id" to "rail", "type" to "line", "source" to "base", "source-layer" to "rail",
-            "minzoom" to 12,
+            "minzoom" to 10,
             "layout" to obj("line-cap" to "butt", "line-join" to "round"),
             "paint" to obj(
                 "line-color" to theme.rail,
@@ -222,7 +222,7 @@ object StyleBuilder {
         ))
 
         // ---------- شبکهٔ راه: دوپاسه (حاشیهٔ تیره + بدنه) با گوشه‌های گرد
-        val casingExtra = zoomStops(listOf(10 to 0.7, 12 to 1.1, 14 to 1.6, 16 to 2.6, 18 to 4.2))
+        val casingExtra = zoomStops(listOf(7 to 0.2, 9 to 0.4, 10 to 0.7, 12 to 1.1, 14 to 1.6, 16 to 2.6, 18 to 4.2))
         for (cls in ROAD_DRAW_ORDER) {
             val width = zoomStops(ROAD_WIDTHS[cls]!!)
             val filter = ja("==", ja("get", "class"), cls)
@@ -252,7 +252,7 @@ object StyleBuilder {
         if (accent != null) {
             layers.put(obj(
                 "id" to "highway-accent", "type" to "line", "source" to "base", "source-layer" to "road",
-                "minzoom" to 11,
+                "minzoom" to 9,
                 "filter" to ja(
                     "all",
                     ja("match", ja("get", "class"), ja("motorway", "trunk"), true, false),
@@ -343,7 +343,7 @@ object StyleBuilder {
         // ---------- نام شهر و محله‌ها
         layers.put(obj(
             "id" to "place-city", "type" to "symbol", "source" to "base", "source-layer" to "place",
-            "minzoom" to 9,
+            "minzoom" to 6,
             "filter" to classFilter(listOf("city", "town")),
             "layout" to obj(
                 "text-field" to ja("get", "name"),
@@ -365,7 +365,7 @@ object StyleBuilder {
 
         layers.put(obj(
             "id" to "place-area", "type" to "symbol", "source" to "base", "source-layer" to "place",
-            "minzoom" to 11,
+            "minzoom" to 10,
             "filter" to classFilter(listOf("suburb", "borough", "quarter", "neighbourhood", "village", "hamlet")),
             "layout" to obj(
                 "text-field" to ja("get", "name"),

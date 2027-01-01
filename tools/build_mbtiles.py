@@ -116,7 +116,7 @@ ROAD_CLASS = {
     "cycleway": "path", "bridleway": "path",
 }
 ROAD_MINZOOM = {
-    "motorway": 9, "trunk": 10, "primary": 11, "secondary": 11, "tertiary": 12,
+    "motorway": 8, "trunk": 8, "primary": 9, "secondary": 10, "tertiary": 12,
     "residential": 13, "living": 14, "pedestrian": 14, "service": 14,
     "track": 15, "path": 15,
 }
@@ -186,10 +186,10 @@ HAZARD_KIND = {
 }
 
 PLACE_KIND = {
-    "city": ("city", 9), "town": ("town", 10), "village": ("village", 12),
-    "suburb": ("suburb", 12), "quarter": ("quarter", 13), "neighbourhood": ("neighbourhood", 13),
+    "city": ("city", 7), "town": ("town", 9), "village": ("village", 11),
+    "suburb": ("suburb", 11), "quarter": ("quarter", 13), "neighbourhood": ("neighbourhood", 13),
     "city_block": ("neighbourhood", 15), "hamlet": ("hamlet", 13),
-    "isolated_dwelling": ("hamlet", 14), "borough": ("suburb", 11),
+    "isolated_dwelling": ("hamlet", 14), "borough": ("suburb", 10),
 }
 
 RAIL_CLASS = {"rail": "rail", "narrow_gauge": "rail", "subway": "transit", "light_rail": "transit",
@@ -457,7 +457,7 @@ class Extractor(osmium.SimpleHandler):
             return
 
         if rw in RAIL_CLASS and t.get("service") not in ("siding", "yard", "spur"):
-            self._add_line("rail", coords, {"class": RAIL_CLASS[rw]}, 12)
+            self._add_line("rail", coords, {"class": RAIL_CLASS[rw]}, 10 if RAIL_CLASS[rw] == "rail" else 12)
             return
 
         if ww in ("river", "canal", "stream", "drain"):
@@ -466,7 +466,7 @@ class Extractor(osmium.SimpleHandler):
             props = {"class": cls}
             if name:
                 props["name"] = name
-            self._add_line("waterway", coords, props, 12 if cls == "river" else 14)
+            self._add_line("waterway", coords, props, 10 if cls == "river" else 14)
             return
 
         if nat == "coastline":
@@ -558,14 +558,14 @@ class Extractor(osmium.SimpleHandler):
 
         nat = t.get("natural")
         if nat in WATER_NATURAL or t.get("waterway") == "riverbank" or t.get("landuse") in ("reservoir", "basin"):
-            mz = 10 if area > 50000 else 12
+            mz = 8 if area > 1_000_000 else (10 if area > 50000 else 12)
             self._add_poly("water", [outer] + (holes or []), {"class": "water"}, mz)
             return
 
         le = t.get("leisure")
         if le in PARK_LEISURE:
             cls = PARK_LEISURE[le]
-            mz = 11 if area > 60000 else (13 if area > 4000 else (16 if cls == "pitch" else 15))
+            mz = 9 if area > 1_000_000 else (11 if area > 60000 else (13 if area > 4000 else (16 if cls == "pitch" else 15)))
             self._add_poly("park", [outer] + (holes or []), {"class": cls}, mz)
             name = localized_name(t)
             if name and area > 5000:
@@ -573,7 +573,7 @@ class Extractor(osmium.SimpleHandler):
             return
 
         if nat in PARK_NATURAL:
-            mz = 11 if area > 60000 else (13 if area > 4000 else 15)
+            mz = 9 if area > 1_000_000 else (11 if area > 60000 else (13 if area > 4000 else 15))
             self._add_poly("park", [outer] + (holes or []), {"class": PARK_NATURAL[nat]}, mz)
             return
 
@@ -591,13 +591,13 @@ class Extractor(osmium.SimpleHandler):
         if lu in LU_CLASS:
             cls = LU_CLASS[lu]
             if cls == "water":
-                self._add_poly("water", [outer], {"class": "water"}, 10)
+                self._add_poly("water", [outer], {"class": "water"}, 8 if area > 1_000_000 else 10)
                 return
             if cls in ("park", "green", "forest", "grass"):
-                mz = 11 if area > 60000 else (13 if area > 4000 else 15)
+                mz = 9 if area > 1_000_000 else (11 if area > 60000 else (13 if area > 4000 else 15))
                 self._add_poly("park", [outer] + (holes or []), {"class": "forest" if cls == "forest" else cls}, mz)
                 return
-            mz = 11 if area > 120000 else (12 if area > 12000 else 14)
+            mz = 9 if area > 1_000_000 else (11 if area > 120000 else (12 if area > 12000 else 14))
             self._add_poly("landuse", [outer] + (holes or []), {"class": cls}, mz)
             return
 
@@ -909,7 +909,7 @@ def build_tiles(features, minzoom, maxzoom, out_path, meta, clip_buffer=160):
                             continue
                         if clipped.is_empty:
                             continue
-                    tol = 0 if z < 13 else (1.4 if z == 13 else (1.0 if z == 14 else 0.6))
+                    tol = (1.0 if z < 11 else 0.5) if z < 13 else (1.4 if z == 13 else (1.0 if z == 14 else 0.6))
                     res = geom_to_commands(f.gtype, clipped, scale, tx, ty, simplify_tol=tol)
                     if res is None:
                         continue

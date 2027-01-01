@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object ProvinceStore {
     const val MANIFEST_URL =
-        "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/provinces-manifest.json"
+        "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v3/provinces-manifest.json"
     private const val BUNDLED = "provinces-manifest.json"
 
     interface Listener { fun onProvincesChanged() }
