@@ -1,11 +1,11 @@
 {
- "version": 2,
- "voice": "OsmAnd fa human voice ×1.5 (default) + piper fa_IR-amir-medium (fallback/alternative)",
- "license": "osm_*: GPLv3 — OsmAnd-resources voice/fa (see LICENSE-osmand-fa.txt); others: CC0 (dataset: datacula.com/tts-databases) — rhasspy/piper-voices",
+ "version": 3,
+ "voice": "fem_*: project's official female voice (Gemini TTS, voice Kore; default) + osm_*: OsmAnd fa human voice ×1.5 (male) + piper fa_IR-amir-medium (fallback)",
+ "license": "fem_*: project owner's own recording (voice/source/female-v2); osm_*: GPLv3 — OsmAnd-resources voice/fa (see LICENSE-osmand-fa.txt); others: CC0 (dataset: datacula.com/tts-databases) — rhasspy/piper-voices",
  "osmandCommit": "c5bf3234fbc301dd9193ed27aae80e1ff00ef28f",
  "format": "opus/ogg mono 28k",
  "loudness": "-16 LUFS",
- "sourceHash": "76a20b9e41a73ea0b5c3e59d0c535df7fad19ec5070990af4764369fae634a80",
+ "sourceHash": "3a6622e707d5568b3edd7188ce8d4926b3b55f67a165bd26e9aa35aa669c5031",
  "clips": [
   {
    "id": "osm_1",
@@ -344,212 +344,597 @@
    "source": "osmand"
   },
   {
+   "id": "fem_dist_50m",
+   "file": "fem_dist_50m.ogg",
+   "durationMs": 1359,
+   "text": "پنجاه متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_100m",
+   "file": "fem_dist_100m.ogg",
+   "durationMs": 1244,
+   "text": "صد متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_200m",
+   "file": "fem_dist_200m.ogg",
+   "durationMs": 1279,
+   "text": "دویست متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_300m",
+   "file": "fem_dist_300m.ogg",
+   "durationMs": 1354,
+   "text": "سیصد متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_400m",
+   "file": "fem_dist_400m.ogg",
+   "durationMs": 1505,
+   "text": "چهارصد متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_500m",
+   "file": "fem_dist_500m.ogg",
+   "durationMs": 1400,
+   "text": "پانصد متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_600m",
+   "file": "fem_dist_600m.ogg",
+   "durationMs": 1409,
+   "text": "ششصد متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_800m",
+   "file": "fem_dist_800m.ogg",
+   "durationMs": 1362,
+   "text": "هشتصد متر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_1km",
+   "file": "fem_dist_1km.ogg",
+   "durationMs": 1417,
+   "text": "یک کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_1_5km",
+   "file": "fem_dist_1_5km.ogg",
+   "durationMs": 1580,
+   "text": "یک و نیم کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_2km",
+   "file": "fem_dist_2km.ogg",
+   "durationMs": 1378,
+   "text": "دو کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_3km",
+   "file": "fem_dist_3km.ogg",
+   "durationMs": 1387,
+   "text": "سه کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_4km",
+   "file": "fem_dist_4km.ogg",
+   "durationMs": 1517,
+   "text": "چهار کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_5km",
+   "file": "fem_dist_5km.ogg",
+   "durationMs": 1351,
+   "text": "پنج کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_6km",
+   "file": "fem_dist_6km.ogg",
+   "durationMs": 1407,
+   "text": "شش کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_7km",
+   "file": "fem_dist_7km.ogg",
+   "durationMs": 1360,
+   "text": "هفت کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_8km",
+   "file": "fem_dist_8km.ogg",
+   "durationMs": 1369,
+   "text": "هشت کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_9km",
+   "file": "fem_dist_9km.ogg",
+   "durationMs": 1373,
+   "text": "نه کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_dist_10km",
+   "file": "fem_dist_10km.ogg",
+   "durationMs": 1333,
+   "text": "ده کیلومتر دیگر،",
+   "source": "female"
+  },
+  {
+   "id": "fem_now",
+   "file": "fem_now.ogg",
+   "durationMs": 631,
+   "text": "اکنون،",
+   "source": "female"
+  },
+  {
+   "id": "fem_turn_right",
+   "file": "fem_turn_right.ogg",
+   "durationMs": 1158,
+   "text": "به راست بپیچید",
+   "source": "female"
+  },
+  {
+   "id": "fem_turn_left",
+   "file": "fem_turn_left.ogg",
+   "durationMs": 1106,
+   "text": "به چپ بپیچید",
+   "source": "female"
+  },
+  {
+   "id": "fem_slight_right",
+   "file": "fem_slight_right.ogg",
+   "durationMs": 1624,
+   "text": "کمی به راست بروید",
+   "source": "female"
+  },
+  {
+   "id": "fem_slight_left",
+   "file": "fem_slight_left.ogg",
+   "durationMs": 1386,
+   "text": "کمی به چپ بروید",
+   "source": "female"
+  },
+  {
+   "id": "fem_sharp_right",
+   "file": "fem_sharp_right.ogg",
+   "durationMs": 1827,
+   "text": "به‌تندی به راست بپیچید",
+   "source": "female"
+  },
+  {
+   "id": "fem_sharp_left",
+   "file": "fem_sharp_left.ogg",
+   "durationMs": 1699,
+   "text": "به‌تندی به چپ بپیچید",
+   "source": "female"
+  },
+  {
+   "id": "fem_uturn",
+   "file": "fem_uturn.ogg",
+   "durationMs": 1055,
+   "text": "دور بزنید",
+   "source": "female"
+  },
+  {
+   "id": "fem_straight",
+   "file": "fem_straight.ogg",
+   "durationMs": 1666,
+   "text": "مستقیم ادامه دهید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_1",
+   "file": "fem_roundabout_exit_1.ogg",
+   "durationMs": 3306,
+   "text": "وارد میدان شوید و از خروجی اول خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_2",
+   "file": "fem_roundabout_exit_2.ogg",
+   "durationMs": 3406,
+   "text": "وارد میدان شوید و از خروجی دوم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_3",
+   "file": "fem_roundabout_exit_3.ogg",
+   "durationMs": 3306,
+   "text": "وارد میدان شوید و از خروجی سوم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_4",
+   "file": "fem_roundabout_exit_4.ogg",
+   "durationMs": 3306,
+   "text": "وارد میدان شوید و از خروجی چهارم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_5",
+   "file": "fem_roundabout_exit_5.ogg",
+   "durationMs": 3406,
+   "text": "وارد میدان شوید و از خروجی پنجم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_6",
+   "file": "fem_roundabout_exit_6.ogg",
+   "durationMs": 3206,
+   "text": "وارد میدان شوید و از خروجی ششم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_7",
+   "file": "fem_roundabout_exit_7.ogg",
+   "durationMs": 3206,
+   "text": "وارد میدان شوید و از خروجی هفتم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_roundabout_exit_8",
+   "file": "fem_roundabout_exit_8.ogg",
+   "durationMs": 3306,
+   "text": "وارد میدان شوید و از خروجی هشتم خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_highway_enter",
+   "file": "fem_highway_enter.ogg",
+   "durationMs": 1403,
+   "text": "وارد بزرگراه شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_highway_exit",
+   "file": "fem_highway_exit.ogg",
+   "durationMs": 1634,
+   "text": "از بزرگراه خارج شوید",
+   "source": "female"
+  },
+  {
+   "id": "fem_dest_right",
+   "file": "fem_dest_right.ogg",
+   "durationMs": 1697,
+   "text": "مقصد در سمت راست است",
+   "source": "female"
+  },
+  {
+   "id": "fem_dest_left",
+   "file": "fem_dest_left.ogg",
+   "durationMs": 1650,
+   "text": "مقصد در سمت چپ است",
+   "source": "female"
+  },
+  {
+   "id": "fem_alert_arrived",
+   "file": "fem_alert_arrived.ogg",
+   "durationMs": 1253,
+   "text": "به مقصد رسیدید",
+   "source": "female"
+  },
+  {
+   "id": "fem_alert_rerouted",
+   "file": "fem_alert_rerouted.ogg",
+   "durationMs": 1742,
+   "text": "مسیر دوباره محاسبه شد",
+   "source": "female"
+  },
+  {
+   "id": "fem_alert_camera",
+   "file": "fem_alert_camera.ogg",
+   "durationMs": 1648,
+   "text": "دوربین کنترل سرعت",
+   "source": "female"
+  },
+  {
+   "id": "fem_alert_overspeed",
+   "file": "fem_alert_overspeed.ogg",
+   "durationMs": 1034,
+   "text": "سرعت بیش از حد",
+   "source": "female"
+  },
+  {
+   "id": "fem_alert_nav_started",
+   "file": "fem_alert_nav_started.ogg",
+   "durationMs": 1302,
+   "text": "مسیریابی شروع شد",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_30",
+   "file": "fem_limit_30.ogg",
+   "durationMs": 1576,
+   "text": "محدودیت سرعت سی",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_40",
+   "file": "fem_limit_40.ogg",
+   "durationMs": 1663,
+   "text": "محدودیت سرعت چهل",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_50",
+   "file": "fem_limit_50.ogg",
+   "durationMs": 1689,
+   "text": "محدودیت سرعت پنجاه",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_60",
+   "file": "fem_limit_60.ogg",
+   "durationMs": 1658,
+   "text": "محدودیت سرعت شصت",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_70",
+   "file": "fem_limit_70.ogg",
+   "durationMs": 1650,
+   "text": "محدودیت سرعت هفتاد",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_80",
+   "file": "fem_limit_80.ogg",
+   "durationMs": 1781,
+   "text": "محدودیت سرعت هشتاد",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_90",
+   "file": "fem_limit_90.ogg",
+   "durationMs": 1651,
+   "text": "محدودیت سرعت نود",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_100",
+   "file": "fem_limit_100.ogg",
+   "durationMs": 1536,
+   "text": "محدودیت سرعت صد",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_110",
+   "file": "fem_limit_110.ogg",
+   "durationMs": 1784,
+   "text": "محدودیت سرعت صد و ده",
+   "source": "female"
+  },
+  {
+   "id": "fem_limit_120",
+   "file": "fem_limit_120.ogg",
+   "durationMs": 1888,
+   "text": "محدودیت سرعت صد و بیست",
+   "source": "female"
+  },
+  {
    "id": "dist_50m",
    "file": "dist_50m.ogg",
-   "durationMs": 1249,
+   "durationMs": 1275,
    "text": "پنجاه متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_100m",
    "file": "dist_100m.ogg",
-   "durationMs": 1050,
+   "durationMs": 1185,
    "text": "صد متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_200m",
    "file": "dist_200m.ogg",
-   "durationMs": 1153,
+   "durationMs": 1270,
    "text": "دویست متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_300m",
    "file": "dist_300m.ogg",
-   "durationMs": 1474,
+   "durationMs": 1238,
    "text": "سیصد متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_400m",
    "file": "dist_400m.ogg",
-   "durationMs": 1337,
+   "durationMs": 1463,
    "text": "چهارصد متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_500m",
    "file": "dist_500m.ogg",
-   "durationMs": 1188,
+   "durationMs": 1476,
    "text": "پانصد متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_600m",
    "file": "dist_600m.ogg",
-   "durationMs": 1223,
+   "durationMs": 1398,
    "text": "ششصد متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_800m",
    "file": "dist_800m.ogg",
-   "durationMs": 1388,
+   "durationMs": 1402,
    "text": "هشتصد متر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_1km",
    "file": "dist_1km.ogg",
-   "durationMs": 1086,
+   "durationMs": 1206,
    "text": "یک کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_1_5km",
    "file": "dist_1_5km.ogg",
-   "durationMs": 1316,
+   "durationMs": 1331,
    "text": "یک و نیم کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_2km",
    "file": "dist_2km.ogg",
-   "durationMs": 1033,
+   "durationMs": 981,
    "text": "دو کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_3km",
    "file": "dist_3km.ogg",
-   "durationMs": 1060,
+   "durationMs": 978,
    "text": "سه کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_4km",
    "file": "dist_4km.ogg",
-   "durationMs": 1446,
+   "durationMs": 1238,
    "text": "چهار کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_5km",
    "file": "dist_5km.ogg",
-   "durationMs": 1315,
+   "durationMs": 1268,
    "text": "پنج کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_6km",
    "file": "dist_6km.ogg",
-   "durationMs": 1102,
+   "durationMs": 1242,
    "text": "شش کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_7km",
    "file": "dist_7km.ogg",
-   "durationMs": 1756,
+   "durationMs": 1496,
    "text": "هفت کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_8km",
    "file": "dist_8km.ogg",
-   "durationMs": 1137,
+   "durationMs": 1167,
    "text": "هشت کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_9km",
    "file": "dist_9km.ogg",
-   "durationMs": 1291,
+   "durationMs": 1055,
    "text": "نه کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "dist_10km",
    "file": "dist_10km.ogg",
-   "durationMs": 1208,
+   "durationMs": 1066,
    "text": "ده کیلومتر دیگر،",
    "source": "piper"
   },
   {
    "id": "now",
    "file": "now.ogg",
-   "durationMs": 904,
+   "durationMs": 985,
    "text": "اکنون،",
    "source": "piper"
   },
   {
    "id": "turn_right",
    "file": "turn_right.ogg",
-   "durationMs": 1176,
+   "durationMs": 854,
    "text": "به راست بپیچید",
    "source": "piper"
   },
   {
    "id": "turn_left",
    "file": "turn_left.ogg",
-   "durationMs": 1355,
+   "durationMs": 944,
    "text": "به چپ بپیچید",
    "source": "piper"
   },
   {
    "id": "slight_right",
    "file": "slight_right.ogg",
-   "durationMs": 1137,
+   "durationMs": 1032,
    "text": "کمی به راست بروید",
    "source": "piper"
   },
   {
    "id": "slight_left",
    "file": "slight_left.ogg",
-   "durationMs": 1025,
+   "durationMs": 1006,
    "text": "کمی به چپ بروید",
    "source": "piper"
   },
   {
    "id": "sharp_right",
    "file": "sharp_right.ogg",
-   "durationMs": 1275,
+   "durationMs": 1423,
    "text": "به‌تندی به راست بپیچید",
    "source": "piper"
   },
   {
    "id": "sharp_left",
    "file": "sharp_left.ogg",
-   "durationMs": 1380,
+   "durationMs": 1484,
    "text": "به‌تندی به چپ بپیچید",
    "source": "piper"
   },
   {
    "id": "uturn",
    "file": "uturn.ogg",
-   "durationMs": 693,
+   "durationMs": 741,
    "text": "دور بزنید",
    "source": "piper"
   },
   {
    "id": "straight",
    "file": "straight.ogg",
-   "durationMs": 1430,
+   "durationMs": 1324,
    "text": "مستقیم ادامه دهید",
    "source": "piper"
   },
   {
    "id": "roundabout_exit_1",
    "file": "roundabout_exit_1.ogg",
-   "durationMs": 2920,
+   "durationMs": 2958,
    "text": "وارد میدان شوید و از خروجی اول خارج شوید",
    "source": "piper"
   },
   {
    "id": "roundabout_exit_2",
    "file": "roundabout_exit_2.ogg",
-   "durationMs": 2883,
+   "durationMs": 2780,
    "text": "وارد میدان شوید و از خروجی دوم خارج شوید",
    "source": "piper"
   },
@@ -563,168 +948,168 @@
   {
    "id": "roundabout_exit_4",
    "file": "roundabout_exit_4.ogg",
-   "durationMs": 3307,
+   "durationMs": 3306,
    "text": "وارد میدان شوید و از خروجی چهارم خارج شوید",
    "source": "piper"
   },
   {
    "id": "roundabout_exit_5",
    "file": "roundabout_exit_5.ogg",
-   "durationMs": 2854,
+   "durationMs": 3206,
    "text": "وارد میدان شوید و از خروجی پنجم خارج شوید",
    "source": "piper"
   },
   {
    "id": "roundabout_exit_6",
    "file": "roundabout_exit_6.ogg",
-   "durationMs": 3206,
+   "durationMs": 2896,
    "text": "وارد میدان شوید و از خروجی ششم خارج شوید",
    "source": "piper"
   },
   {
    "id": "roundabout_exit_7",
    "file": "roundabout_exit_7.ogg",
-   "durationMs": 3606,
+   "durationMs": 3206,
    "text": "وارد میدان شوید و از خروجی هفتم خارج شوید",
    "source": "piper"
   },
   {
    "id": "roundabout_exit_8",
    "file": "roundabout_exit_8.ogg",
-   "durationMs": 3307,
+   "durationMs": 3106,
    "text": "وارد میدان شوید و از خروجی هشتم خارج شوید",
    "source": "piper"
   },
   {
    "id": "highway_enter",
    "file": "highway_enter.ogg",
-   "durationMs": 1726,
+   "durationMs": 1762,
    "text": "وارد بزرگراه شوید",
    "source": "piper"
   },
   {
    "id": "highway_exit",
    "file": "highway_exit.ogg",
-   "durationMs": 1557,
+   "durationMs": 2065,
    "text": "از بزرگراه خارج شوید",
    "source": "piper"
   },
   {
    "id": "dest_right",
    "file": "dest_right.ogg",
-   "durationMs": 1658,
+   "durationMs": 1516,
    "text": "مقصد در سمت راست است",
    "source": "piper"
   },
   {
    "id": "dest_left",
    "file": "dest_left.ogg",
-   "durationMs": 1412,
+   "durationMs": 1475,
    "text": "مقصد در سمت چپ است",
    "source": "piper"
   },
   {
    "id": "alert_arrived",
    "file": "alert_arrived.ogg",
-   "durationMs": 1142,
+   "durationMs": 1018,
    "text": "به مقصد رسیدید",
    "source": "piper"
   },
   {
    "id": "alert_rerouted",
    "file": "alert_rerouted.ogg",
-   "durationMs": 1874,
+   "durationMs": 1712,
    "text": "مسیر دوباره محاسبه شد",
    "source": "piper"
   },
   {
    "id": "alert_camera",
    "file": "alert_camera.ogg",
-   "durationMs": 1784,
+   "durationMs": 1828,
    "text": "دوربین کنترل سرعت",
    "source": "piper"
   },
   {
    "id": "alert_overspeed",
    "file": "alert_overspeed.ogg",
-   "durationMs": 1343,
+   "durationMs": 1168,
    "text": "سرعت بیش از حد",
    "source": "piper"
   },
   {
    "id": "alert_nav_started",
    "file": "alert_nav_started.ogg",
-   "durationMs": 1035,
+   "durationMs": 1043,
    "text": "مسیریابی شروع شد",
    "source": "piper"
   },
   {
    "id": "limit_30",
    "file": "limit_30.ogg",
-   "durationMs": 1569,
+   "durationMs": 1412,
    "text": "محدودیت سرعت سی",
    "source": "piper"
   },
   {
    "id": "limit_40",
    "file": "limit_40.ogg",
-   "durationMs": 1692,
+   "durationMs": 1716,
    "text": "محدودیت سرعت چهل",
    "source": "piper"
   },
   {
    "id": "limit_50",
    "file": "limit_50.ogg",
-   "durationMs": 1740,
+   "durationMs": 1960,
    "text": "محدودیت سرعت پنجاه",
    "source": "piper"
   },
   {
    "id": "limit_60",
    "file": "limit_60.ogg",
-   "durationMs": 1761,
+   "durationMs": 1721,
    "text": "محدودیت سرعت شصت",
    "source": "piper"
   },
   {
    "id": "limit_70",
    "file": "limit_70.ogg",
-   "durationMs": 1766,
+   "durationMs": 1812,
    "text": "محدودیت سرعت هفتاد",
    "source": "piper"
   },
   {
    "id": "limit_80",
    "file": "limit_80.ogg",
-   "durationMs": 1793,
+   "durationMs": 1862,
    "text": "محدودیت سرعت هشتاد",
    "source": "piper"
   },
   {
    "id": "limit_90",
    "file": "limit_90.ogg",
-   "durationMs": 1491,
+   "durationMs": 1578,
    "text": "محدودیت سرعت نود",
    "source": "piper"
   },
   {
    "id": "limit_100",
    "file": "limit_100.ogg",
-   "durationMs": 1368,
+   "durationMs": 1410,
    "text": "محدودیت سرعت صد",
    "source": "piper"
   },
   {
    "id": "limit_110",
    "file": "limit_110.ogg",
-   "durationMs": 1846,
+   "durationMs": 1807,
    "text": "محدودیت سرعت صد و ده",
    "source": "piper"
   },
   {
    "id": "limit_120",
    "file": "limit_120.ogg",
-   "durationMs": 1941,
+   "durationMs": 2045,
    "text": "محدودیت سرعت صد و بیست",
    "source": "piper"
   }
