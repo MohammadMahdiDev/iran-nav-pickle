@@ -1,340 +1,732 @@
 {
- "version": 1,
- "voice": "piper fa_IR-amir-medium",
- "license": "CC0 (dataset: datacula.com/tts-databases) — rhasspy/piper-voices",
+ "version": 2,
+ "voice": "OsmAnd fa human voice ×1.5 (default) + piper fa_IR-amir-medium (fallback/alternative)",
+ "license": "osm_*: GPLv3 — OsmAnd-resources voice/fa (see LICENSE-osmand-fa.txt); others: CC0 (dataset: datacula.com/tts-databases) — rhasspy/piper-voices",
+ "osmandCommit": "c5bf3234fbc301dd9193ed27aae80e1ff00ef28f",
  "format": "opus/ogg mono 28k",
  "loudness": "-16 LUFS",
- "sourceHash": "f3bacadf7bf8abbbb2701972f70a3e2cc9392bb86532a13850629637981f45eb",
+ "sourceHash": "76a20b9e41a73ea0b5c3e59d0c535df7fad19ec5070990af4764369fae634a80",
  "clips": [
+  {
+   "id": "osm_1",
+   "file": "osm_1.ogg",
+   "durationMs": 553,
+   "text": "1.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_2",
+   "file": "osm_2.ogg",
+   "durationMs": 459,
+   "text": "2.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_3",
+   "file": "osm_3.ogg",
+   "durationMs": 524,
+   "text": "3.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_4",
+   "file": "osm_4.ogg",
+   "durationMs": 515,
+   "text": "4.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_5",
+   "file": "osm_5.ogg",
+   "durationMs": 535,
+   "text": "5.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_6",
+   "file": "osm_6.ogg",
+   "durationMs": 610,
+   "text": "6.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_7",
+   "file": "osm_7.ogg",
+   "durationMs": 594,
+   "text": "7.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_8",
+   "file": "osm_8.ogg",
+   "durationMs": 526,
+   "text": "8.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_9",
+   "file": "osm_9.ogg",
+   "durationMs": 458,
+   "text": "9.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_10",
+   "file": "osm_10.ogg",
+   "durationMs": 453,
+   "text": "10.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_50",
+   "file": "osm_50.ogg",
+   "durationMs": 768,
+   "text": "50.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_100",
+   "file": "osm_100.ogg",
+   "durationMs": 474,
+   "text": "100.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_200",
+   "file": "osm_200.ogg",
+   "durationMs": 638,
+   "text": "200.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_300",
+   "file": "osm_300.ogg",
+   "durationMs": 653,
+   "text": "300.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_400",
+   "file": "osm_400.ogg",
+   "durationMs": 784,
+   "text": "400.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_500",
+   "file": "osm_500.ogg",
+   "durationMs": 613,
+   "text": "500.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_600",
+   "file": "osm_600.ogg",
+   "durationMs": 656,
+   "text": "600.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_800",
+   "file": "osm_800.ogg",
+   "durationMs": 767,
+   "text": "800.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_1000",
+   "file": "osm_1000.ogg",
+   "durationMs": 477,
+   "text": "1000.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_after",
+   "file": "osm_after.ogg",
+   "durationMs": 672,
+   "text": "after.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_and",
+   "file": "osm_and.ogg",
+   "durationMs": 454,
+   "text": "and.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_follow",
+   "file": "osm_follow.ogg",
+   "durationMs": 817,
+   "text": "follow.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_go_ahead",
+   "file": "osm_go_ahead.ogg",
+   "durationMs": 1024,
+   "text": "go_ahead.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_meters",
+   "file": "osm_meters.ogg",
+   "durationMs": 522,
+   "text": "meters.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_kilometers",
+   "file": "osm_kilometers.ogg",
+   "durationMs": 655,
+   "text": "kilometers.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_right",
+   "file": "osm_right.ogg",
+   "durationMs": 1070,
+   "text": "right.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_left",
+   "file": "osm_left.ogg",
+   "durationMs": 1014,
+   "text": "left.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_right_sl",
+   "file": "osm_right_sl.ogg",
+   "durationMs": 1786,
+   "text": "right_sl.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_left_sl",
+   "file": "osm_left_sl.ogg",
+   "durationMs": 1482,
+   "text": "left_sl.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_right_sh",
+   "file": "osm_right_sh.ogg",
+   "durationMs": 1337,
+   "text": "right_sh.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_left_sh",
+   "file": "osm_left_sh.ogg",
+   "durationMs": 1537,
+   "text": "left_sh.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_make_uturn",
+   "file": "osm_make_uturn.ogg",
+   "durationMs": 1208,
+   "text": "make_uturn.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_roundabout",
+   "file": "osm_roundabout.ogg",
+   "durationMs": 3406,
+   "text": "roundabout.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_take",
+   "file": "osm_take.ogg",
+   "durationMs": 1143,
+   "text": "take.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_exit",
+   "file": "osm_exit.ogg",
+   "durationMs": 609,
+   "text": "exit.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_1st",
+   "file": "osm_1st.ogg",
+   "durationMs": 831,
+   "text": "1st.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_2nd",
+   "file": "osm_2nd.ogg",
+   "durationMs": 826,
+   "text": "2nd.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_3rd",
+   "file": "osm_3rd.ogg",
+   "durationMs": 893,
+   "text": "3rd.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_4th",
+   "file": "osm_4th.ogg",
+   "durationMs": 960,
+   "text": "4th.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_5th",
+   "file": "osm_5th.ogg",
+   "durationMs": 826,
+   "text": "5th.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_6th",
+   "file": "osm_6th.ogg",
+   "durationMs": 842,
+   "text": "6th.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_7th",
+   "file": "osm_7th.ogg",
+   "durationMs": 849,
+   "text": "7th.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_8th",
+   "file": "osm_8th.ogg",
+   "durationMs": 825,
+   "text": "8th.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_reached_destination",
+   "file": "osm_reached_destination.ogg",
+   "durationMs": 1406,
+   "text": "reached_destination.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_and_arrive_destination",
+   "file": "osm_and_arrive_destination.ogg",
+   "durationMs": 2106,
+   "text": "and_arrive_destination.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_route_calculate",
+   "file": "osm_route_calculate.ogg",
+   "durationMs": 1690,
+   "text": "route_calculate.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_attention",
+   "file": "osm_attention.ogg",
+   "durationMs": 1216,
+   "text": "attention.ogg",
+   "source": "osmand"
+  },
+  {
+   "id": "osm_exceed_limit",
+   "file": "osm_exceed_limit.ogg",
+   "durationMs": 2284,
+   "text": "exceed_limit.ogg",
+   "source": "osmand"
+  },
   {
    "id": "dist_50m",
    "file": "dist_50m.ogg",
-   "durationMs": 1307,
-   "text": "پنجاه متر دیگر،"
+   "durationMs": 1249,
+   "text": "پنجاه متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_100m",
    "file": "dist_100m.ogg",
-   "durationMs": 1130,
-   "text": "صد متر دیگر،"
+   "durationMs": 1050,
+   "text": "صد متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_200m",
    "file": "dist_200m.ogg",
-   "durationMs": 1256,
-   "text": "دویست متر دیگر،"
+   "durationMs": 1153,
+   "text": "دویست متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_300m",
    "file": "dist_300m.ogg",
-   "durationMs": 1339,
-   "text": "سیصد متر دیگر،"
+   "durationMs": 1474,
+   "text": "سیصد متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_400m",
    "file": "dist_400m.ogg",
-   "durationMs": 1466,
-   "text": "چهارصد متر دیگر،"
+   "durationMs": 1337,
+   "text": "چهارصد متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_500m",
    "file": "dist_500m.ogg",
-   "durationMs": 1327,
-   "text": "پانصد متر دیگر،"
+   "durationMs": 1188,
+   "text": "پانصد متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_600m",
    "file": "dist_600m.ogg",
-   "durationMs": 1313,
-   "text": "ششصد متر دیگر،"
+   "durationMs": 1223,
+   "text": "ششصد متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_800m",
    "file": "dist_800m.ogg",
-   "durationMs": 1429,
-   "text": "هشتصد متر دیگر،"
+   "durationMs": 1388,
+   "text": "هشتصد متر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_1km",
    "file": "dist_1km.ogg",
-   "durationMs": 1340,
-   "text": "یک کیلومتر دیگر،"
+   "durationMs": 1086,
+   "text": "یک کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_1_5km",
    "file": "dist_1_5km.ogg",
-   "durationMs": 1406,
-   "text": "یک و نیم کیلومتر دیگر،"
+   "durationMs": 1316,
+   "text": "یک و نیم کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_2km",
    "file": "dist_2km.ogg",
-   "durationMs": 1049,
-   "text": "دو کیلومتر دیگر،"
+   "durationMs": 1033,
+   "text": "دو کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_3km",
    "file": "dist_3km.ogg",
-   "durationMs": 1170,
-   "text": "سه کیلومتر دیگر،"
+   "durationMs": 1060,
+   "text": "سه کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_4km",
    "file": "dist_4km.ogg",
-   "durationMs": 1425,
-   "text": "چهار کیلومتر دیگر،"
+   "durationMs": 1446,
+   "text": "چهار کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_5km",
    "file": "dist_5km.ogg",
-   "durationMs": 1368,
-   "text": "پنج کیلومتر دیگر،"
+   "durationMs": 1315,
+   "text": "پنج کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_6km",
    "file": "dist_6km.ogg",
-   "durationMs": 1248,
-   "text": "شش کیلومتر دیگر،"
+   "durationMs": 1102,
+   "text": "شش کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_7km",
    "file": "dist_7km.ogg",
-   "durationMs": 1715,
-   "text": "هفت کیلومتر دیگر،"
+   "durationMs": 1756,
+   "text": "هفت کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_8km",
    "file": "dist_8km.ogg",
-   "durationMs": 1188,
-   "text": "هشت کیلومتر دیگر،"
+   "durationMs": 1137,
+   "text": "هشت کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_9km",
    "file": "dist_9km.ogg",
-   "durationMs": 1104,
-   "text": "نه کیلومتر دیگر،"
+   "durationMs": 1291,
+   "text": "نه کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "dist_10km",
    "file": "dist_10km.ogg",
-   "durationMs": 1139,
-   "text": "ده کیلومتر دیگر،"
+   "durationMs": 1208,
+   "text": "ده کیلومتر دیگر،",
+   "source": "piper"
   },
   {
    "id": "now",
    "file": "now.ogg",
-   "durationMs": 1027,
-   "text": "اکنون،"
+   "durationMs": 904,
+   "text": "اکنون،",
+   "source": "piper"
   },
   {
    "id": "turn_right",
    "file": "turn_right.ogg",
    "durationMs": 1176,
-   "text": "به راست بپیچید"
+   "text": "به راست بپیچید",
+   "source": "piper"
   },
   {
    "id": "turn_left",
    "file": "turn_left.ogg",
-   "durationMs": 1582,
-   "text": "به چپ بپیچید"
+   "durationMs": 1355,
+   "text": "به چپ بپیچید",
+   "source": "piper"
   },
   {
    "id": "slight_right",
    "file": "slight_right.ogg",
-   "durationMs": 1086,
-   "text": "کمی به راست بروید"
+   "durationMs": 1137,
+   "text": "کمی به راست بروید",
+   "source": "piper"
   },
   {
    "id": "slight_left",
    "file": "slight_left.ogg",
-   "durationMs": 1041,
-   "text": "کمی به چپ بروید"
+   "durationMs": 1025,
+   "text": "کمی به چپ بروید",
+   "source": "piper"
   },
   {
    "id": "sharp_right",
    "file": "sharp_right.ogg",
-   "durationMs": 1397,
-   "text": "به‌تندی به راست بپیچید"
+   "durationMs": 1275,
+   "text": "به‌تندی به راست بپیچید",
+   "source": "piper"
   },
   {
    "id": "sharp_left",
    "file": "sharp_left.ogg",
-   "durationMs": 1408,
-   "text": "به‌تندی به چپ بپیچید"
+   "durationMs": 1380,
+   "text": "به‌تندی به چپ بپیچید",
+   "source": "piper"
   },
   {
    "id": "uturn",
    "file": "uturn.ogg",
-   "durationMs": 853,
-   "text": "دور بزنید"
+   "durationMs": 693,
+   "text": "دور بزنید",
+   "source": "piper"
   },
   {
    "id": "straight",
    "file": "straight.ogg",
-   "durationMs": 1747,
-   "text": "مستقیم ادامه دهید"
+   "durationMs": 1430,
+   "text": "مستقیم ادامه دهید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_1",
    "file": "roundabout_exit_1.ogg",
-   "durationMs": 2829,
-   "text": "وارد میدان شوید و از خروجی اول خارج شوید"
+   "durationMs": 2920,
+   "text": "وارد میدان شوید و از خروجی اول خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_2",
    "file": "roundabout_exit_2.ogg",
-   "durationMs": 2945,
-   "text": "وارد میدان شوید و از خروجی دوم خارج شوید"
+   "durationMs": 2883,
+   "text": "وارد میدان شوید و از خروجی دوم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_3",
    "file": "roundabout_exit_3.ogg",
-   "durationMs": 2975,
-   "text": "وارد میدان شوید و از خروجی سوم خارج شوید"
+   "durationMs": 3206,
+   "text": "وارد میدان شوید و از خروجی سوم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_4",
    "file": "roundabout_exit_4.ogg",
-   "durationMs": 3106,
-   "text": "وارد میدان شوید و از خروجی چهارم خارج شوید"
+   "durationMs": 3307,
+   "text": "وارد میدان شوید و از خروجی چهارم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_5",
    "file": "roundabout_exit_5.ogg",
-   "durationMs": 2803,
-   "text": "وارد میدان شوید و از خروجی پنجم خارج شوید"
+   "durationMs": 2854,
+   "text": "وارد میدان شوید و از خروجی پنجم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_6",
    "file": "roundabout_exit_6.ogg",
-   "durationMs": 2900,
-   "text": "وارد میدان شوید و از خروجی ششم خارج شوید"
+   "durationMs": 3206,
+   "text": "وارد میدان شوید و از خروجی ششم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_7",
    "file": "roundabout_exit_7.ogg",
    "durationMs": 3606,
-   "text": "وارد میدان شوید و از خروجی هفتم خارج شوید"
+   "text": "وارد میدان شوید و از خروجی هفتم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "roundabout_exit_8",
    "file": "roundabout_exit_8.ogg",
-   "durationMs": 3106,
-   "text": "وارد میدان شوید و از خروجی هشتم خارج شوید"
+   "durationMs": 3307,
+   "text": "وارد میدان شوید و از خروجی هشتم خارج شوید",
+   "source": "piper"
   },
   {
    "id": "highway_enter",
    "file": "highway_enter.ogg",
-   "durationMs": 1956,
-   "text": "وارد بزرگراه شوید"
+   "durationMs": 1726,
+   "text": "وارد بزرگراه شوید",
+   "source": "piper"
   },
   {
    "id": "highway_exit",
    "file": "highway_exit.ogg",
-   "durationMs": 2246,
-   "text": "از بزرگراه خارج شوید"
+   "durationMs": 1557,
+   "text": "از بزرگراه خارج شوید",
+   "source": "piper"
   },
   {
    "id": "dest_right",
    "file": "dest_right.ogg",
-   "durationMs": 1666,
-   "text": "مقصد در سمت راست است"
+   "durationMs": 1658,
+   "text": "مقصد در سمت راست است",
+   "source": "piper"
   },
   {
    "id": "dest_left",
    "file": "dest_left.ogg",
-   "durationMs": 1523,
-   "text": "مقصد در سمت چپ است"
+   "durationMs": 1412,
+   "text": "مقصد در سمت چپ است",
+   "source": "piper"
   },
   {
    "id": "alert_arrived",
    "file": "alert_arrived.ogg",
-   "durationMs": 1192,
-   "text": "به مقصد رسیدید"
+   "durationMs": 1142,
+   "text": "به مقصد رسیدید",
+   "source": "piper"
   },
   {
    "id": "alert_rerouted",
    "file": "alert_rerouted.ogg",
-   "durationMs": 1818,
-   "text": "مسیر دوباره محاسبه شد"
+   "durationMs": 1874,
+   "text": "مسیر دوباره محاسبه شد",
+   "source": "piper"
   },
   {
    "id": "alert_camera",
    "file": "alert_camera.ogg",
-   "durationMs": 1800,
-   "text": "دوربین کنترل سرعت"
+   "durationMs": 1784,
+   "text": "دوربین کنترل سرعت",
+   "source": "piper"
   },
   {
    "id": "alert_overspeed",
    "file": "alert_overspeed.ogg",
-   "durationMs": 1294,
-   "text": "سرعت بیش از حد"
+   "durationMs": 1343,
+   "text": "سرعت بیش از حد",
+   "source": "piper"
   },
   {
    "id": "alert_nav_started",
    "file": "alert_nav_started.ogg",
-   "durationMs": 1003,
-   "text": "مسیریابی شروع شد"
+   "durationMs": 1035,
+   "text": "مسیریابی شروع شد",
+   "source": "piper"
   },
   {
    "id": "limit_30",
    "file": "limit_30.ogg",
-   "durationMs": 1524,
-   "text": "محدودیت سرعت سی"
+   "durationMs": 1569,
+   "text": "محدودیت سرعت سی",
+   "source": "piper"
   },
   {
    "id": "limit_40",
    "file": "limit_40.ogg",
-   "durationMs": 1531,
-   "text": "محدودیت سرعت چهل"
+   "durationMs": 1692,
+   "text": "محدودیت سرعت چهل",
+   "source": "piper"
   },
   {
    "id": "limit_50",
    "file": "limit_50.ogg",
-   "durationMs": 1920,
-   "text": "محدودیت سرعت پنجاه"
+   "durationMs": 1740,
+   "text": "محدودیت سرعت پنجاه",
+   "source": "piper"
   },
   {
    "id": "limit_60",
    "file": "limit_60.ogg",
-   "durationMs": 1753,
-   "text": "محدودیت سرعت شصت"
+   "durationMs": 1761,
+   "text": "محدودیت سرعت شصت",
+   "source": "piper"
   },
   {
    "id": "limit_70",
    "file": "limit_70.ogg",
-   "durationMs": 1767,
-   "text": "محدودیت سرعت هفتاد"
+   "durationMs": 1766,
+   "text": "محدودیت سرعت هفتاد",
+   "source": "piper"
   },
   {
    "id": "limit_80",
    "file": "limit_80.ogg",
-   "durationMs": 1954,
-   "text": "محدودیت سرعت هشتاد"
+   "durationMs": 1793,
+   "text": "محدودیت سرعت هشتاد",
+   "source": "piper"
   },
   {
    "id": "limit_90",
    "file": "limit_90.ogg",
-   "durationMs": 1619,
-   "text": "محدودیت سرعت نود"
+   "durationMs": 1491,
+   "text": "محدودیت سرعت نود",
+   "source": "piper"
   },
   {
    "id": "limit_100",
    "file": "limit_100.ogg",
-   "durationMs": 1526,
-   "text": "محدودیت سرعت صد"
+   "durationMs": 1368,
+   "text": "محدودیت سرعت صد",
+   "source": "piper"
   },
   {
    "id": "limit_110",
    "file": "limit_110.ogg",
-   "durationMs": 1697,
-   "text": "محدودیت سرعت صد و ده"
+   "durationMs": 1846,
+   "text": "محدودیت سرعت صد و ده",
+   "source": "piper"
   },
   {
    "id": "limit_120",
    "file": "limit_120.ogg",
-   "durationMs": 1977,
-   "text": "محدودیت سرعت صد و بیست"
+   "durationMs": 1941,
+   "text": "محدودیت سرعت صد و بیست",
+   "source": "piper"
   }
  ]
 }
