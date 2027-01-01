@@ -512,11 +512,21 @@ object StyleBuilder {
             "paint" to obj("line-color" to theme.uiTextDim, "line-opacity" to 0.75,
                 "line-width" to zoomStops(listOf(8 to 2.5, 14 to 6, 18 to 12)))
         ))
+        if (theme.routeGlow) {
+            // v3.7.1: هالهٔ نرم به رنگ تأکید زیر مسیر (درخشش طرح شب)
+            layers.put(obj(
+                "id" to "route-glow", "type" to "line", "source" to "route",
+                "layout" to obj("line-cap" to "round", "line-join" to "round"),
+                "paint" to obj("line-color" to theme.accent, "line-opacity" to 0.35, "line-blur" to 6,
+                    "line-width" to zoomStops(listOf(8 to 10, 14 to 22, 18 to 40)))
+            ))
+        }
         layers.put(obj(
             "id" to "route-casing", "type" to "line", "source" to "route",
             "layout" to obj("line-cap" to "round", "line-join" to "round"),
             // v3.6.0: لبهٔ مسیر سفید در تم روشن و تیره در تم شب؛ مسیر پهن‌تر و خواناتر
-            "paint" to obj("line-color" to (if (theme.isDark) "#E6000000" else "#FFFFFF"), "line-width" to zoomStops(listOf(8 to 5, 14 to 11, 18 to 22)))
+            // v3.7.1: MapLibre رنگ ۸ رقمی را #RRGGBBAA می‌خواند؛ «#E6000000» عملاً شفاف بود ← rgba
+            "paint" to obj("line-color" to (if (theme.isDark) "rgba(0,0,0,0.9)" else "#FFFFFF"), "line-width" to zoomStops(listOf(8 to 5, 14 to 11, 18 to 22)))
         ))
         layers.put(obj(
             "id" to "route-line", "type" to "line", "source" to "route",

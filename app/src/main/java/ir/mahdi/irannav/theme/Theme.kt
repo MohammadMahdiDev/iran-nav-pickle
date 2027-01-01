@@ -63,6 +63,8 @@ data class MapTheme(
     val iconFg: String? = null,
     val chipBg: String? = null,
     val chipText: String? = null,
+    /** v3.7.1: هالهٔ درخشان زیر خط مسیر (طرح شب Pickle) */
+    val routeGlow: Boolean = false,
 )
 
 object Themes {
@@ -554,7 +556,8 @@ object Themes {
         iconBg = "#00000000",
         iconFg = "#7FD8FF",
         chipBg = "#EB17233B",
-        chipText = "#EAF2FB"
+        chipText = "#EAF2FB",
+        routeGlow = true
     )
 
     val ALL = listOf(FIROOZEH_ZAR, NIGHT_GLASS, NOON_CLEAR, NIGHT_DRIVE, LAPIS_GOLD, MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)

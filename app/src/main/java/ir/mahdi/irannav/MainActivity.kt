@@ -1120,7 +1120,10 @@ class MainActivity : Activity() {
         val mute = TextView(this)
         mute.gravity = Gravity.CENTER
         mute.textSize = 18f
-        mute.background = roundedBg(Color.argb(46, Color.red(onAcc), Color.green(onAcc), Color.blue(onAcc)), 24f, 0, 0f)
+        // v3.7.1: در طرح «فیروزه و زر» دکمهٔ صدا هم دایرهٔ طلایی است
+        val muteBg = theme.iconBg?.let { Color.parseColor(it) }?.takeIf { Color.alpha(it) > 0 }
+            ?: Color.argb(46, Color.red(onAcc), Color.green(onAcc), Color.blue(onAcc))
+        mute.background = roundedBg(muteBg, 24f, 0, 0f)
         mute.setOnClickListener { toggleMute() }
         navMuteButton = mute
         refreshMuteButton()
