@@ -1,0 +1,183 @@
+name: Build offline province MBTiles (31 provinces, matrix)
+
+# کاشی‌های برداری MVT در MBTiles برای هر ۳۱ استان با همان اسکیما/لایه‌های نقشهٔ تهران (tools/build_mbtiles.py)
+# ساخت موازی با matrix، PBF ژئوفابریک یک‌بار دانلود و cache می‌شود، خروجی در ریلیز provinces-v2 + manifest.
+on:
+  workflow_dispatch:
+    inputs:
+      province:
+        description: "شناسهٔ استان‌ها با ویرگول یا all"
+        required: true
+        default: "all"
+      minzoom:
+        description: "کمینهٔ زوم"
+        required: true
+        default: "8"
+      maxzoom:
+        description: "بیشینهٔ زوم (بالاتر از آن MapLibre overzoom می‌کند)"
+        required: true
+        default: "15"
+      tag:
+        description: "برچسب ریلیز"
+        required: true
+        default: "provinces-v2"
+      publish_release:
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.ids.outputs.ids }}
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=geofabrik-iran-pbf-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: iran-latest.osm.pbf
+          key: ${{ steps.key.outputs.key }}
+      - name: Download Iran OSM extract (Geofabrik, ODbL)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: curl -fL --retry 5 --retry-delay 10 -o iran-latest.osm.pbf https://download.geofabrik.de/asia/iran/iran-latest.osm.pbf
+      - run: ls -lh iran-latest.osm.pbf
+      - id: ids
+        env:
+          PROV: ${{ github.event.inputs.province }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          cat = json.load(open("data/provinces.json", encoding="utf-8"))["provinces"]
+          w = os.environ.get("PROV", "all").strip()
+          ids = [p["id"] for p in cat] if w == "all" else [x.strip() for x in w.split(",") if x.strip()]
+          known = {p["id"] for p in cat}
+          bad = [i for i in ids if i not in known]
+          assert not bad, bad
+          print("ids=" + json.dumps(ids))
+          PY
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        id: ${{ fromJson(needs.prepare.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          python3 -m pip install -q osmium mapbox-vector-tile shapely
+      - uses: actions/cache/restore@v4
+        with:
+          path: iran-latest.osm.pbf
+          key: ${{ needs.prepare.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Build ${{ matrix.id }}.mbtiles
+        env:
+          PID: ${{ matrix.id }}
+          MINZ: ${{ github.event.inputs.minzoom }}
+          MAXZ: ${{ github.event.inputs.maxzoom }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          read BBOX NAME < <(python3 -c "
+          import json,os
+          p={x['id']:x for x in json.load(open('data/provinces.json',encoding='utf-8'))['provinces']}[os.environ['PID']]
+          b=p['bbox'];print(f\"{b['minLon']},{b['minLat']},{b['maxLon']},{b['maxLat']}\", p['nameFa'])")
+          echo "bbox=$BBOX name=$NAME"
+          osmium extract --strategy complete_ways --bbox "$BBOX" --overwrite -o small.osm.pbf iran-latest.osm.pbf
+          ls -lh small.osm.pbf
+          /usr/bin/time -v python3 tools/build_mbtiles.py --pbf small.osm.pbf --bbox "$BBOX" \
+            --out "out/$PID.mbtiles" --minzoom "$MINZ" --maxzoom "$MAXZ" --name "$NAME — نقشهٔ برداری آفلاین" 2> time.txt || { cat time.txt; exit 1; }
+          grep -E "Maximum resident|Elapsed" time.txt || true
+          python3 - <<'PY'
+          import sqlite3, os, gzip, mapbox_vector_tile
+          pid = os.environ["PID"]; f = f"out/{pid}.mbtiles"
+          c = sqlite3.connect(f); n = c.execute("select count(*) from tiles").fetchone()[0]
+          layers = set()
+          for (d,) in c.execute("select tile_data from tiles where zoom_level=(select max(zoom_level) from tiles) limit 400"):
+              layers |= set(mapbox_vector_tile.decode(gzip.decompress(d)).keys())
+          sz = os.path.getsize(f)
+          print(pid, "tiles", n, "size MB", round(sz/1e6, 1), "layers", sorted(layers))
+          assert n > 100 and "road" in layers, "empty province tiles"
+          assert sz < 1_900_000_000, "asset too large for GitHub release"
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mbtiles-${{ matrix.id }}
+          path: |
+            out/*.mbtiles
+            out/*.stats.json
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mbtiles-*
+          path: out
+          merge-multiple: true
+      - name: Write manifest
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, glob, datetime
+          tag = os.environ["TAG"]; repo = os.environ["GITHUB_REPOSITORY"]
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+          cat = json.load(open("data/provinces.json", encoding="utf-8"))["provinces"]
+          out, missing = [], []
+          for p in cat:
+              f = f"out/{p['id']}.mbtiles"
+              if not os.path.exists(f):
+                  missing.append(p["id"]); continue
+              h = hashlib.sha256()
+              with open(f, "rb") as fh:
+                  for chunk in iter(lambda: fh.read(1 << 20), b""):
+                      h.update(chunk)
+              st = {}
+              if os.path.exists(f + ".stats.json"):
+                  st = json.load(open(f + ".stats.json"))
+              out.append({"id": p["id"], "nameFa": p["nameFa"], "nameEn": p.get("nameEn"), "bbox": p["bbox"],
+                          "fileName": f"{p['id']}.mbtiles", "sizeBytes": os.path.getsize(f), "sha256": h.hexdigest(),
+                          "url": f"{base}/{p['id']}.mbtiles", "minzoom": st.get("minzoom"), "maxzoom": st.get("maxzoom"),
+                          "tiles": st.get("tiles")})
+          m = {"version": 2, "format": "mbtiles-mvt", "tag": tag,
+               "generatedAt": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+               "source": "OpenStreetMap via Geofabrik (ODbL)", "provinces": out}
+          json.dump(m, open("out/provinces-manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print("built", len(out), "/", len(cat), "missing:", missing, "total MB", round(sum(x["sizeBytes"] for x in out)/1e6, 1))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: provinces-manifest
+          path: out/provinces-manifest.json
+      - name: Publish release
+        if: ${{ github.event.inputs.publish_release == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "نقشه‌های برداری آفلاین ۳۱ استان (MBTiles)" \
+              --notes "کاشی‌های برداری MVT (MBTiles) برای MapLibre Native با همان لایه‌های نقشهٔ تهران؛ دادهٔ OpenStreetMap از Geofabrik (ODbL). فهرست، اندازه و SHA-256 در provinces-manifest.json."
+          fi
+          gh release upload "$TAG" out/*.mbtiles out/provinces-manifest.json --clobber

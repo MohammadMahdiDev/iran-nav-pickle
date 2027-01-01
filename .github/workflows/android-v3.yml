@@ -3,11 +3,12 @@ name: android-v3
 on:
   push:
     branches: [v3-maplibre]
+    paths-ignore: ["docs/**", "README.md", ".github/workflows/build-provinces-mbtiles.yml"]
   workflow_dispatch:
     inputs:
       release:
-        description: "publish GitHub Release app-v3.0.0 after a green build"
-        default: "true"
+        description: "re-publish GitHub Release app-v<versionName> after a green build (push publishes only if missing)"
+        default: "false"
 
 permissions:
   contents: write
@@ -122,8 +123,10 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p out/apk
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+          echo "VER=$VER" >> "$GITHUB_ENV"
           for f in app/build/outputs/apk/release/*.apk; do
-            n=$(basename "$f" | sed -e 's/^app-/iran-nav-v3.0.0-/' -e 's/-release//')
+            n=$(basename "$f" | sed -e "s/^app-/iran-nav-v$VER-/" -e 's/-release//')
             cp "$f" "out/apk/$n"
           done
           ls -l out/apk
@@ -160,8 +163,8 @@ jobs:
           gh release download app-v2.0.1 -p 'iran-nav-v2.0.1.apk' -D .v2 -R "$GITHUB_REPOSITORY"
           echo "v2.0.1:" | tee out/checks/update-compat.txt
           $BT/apksigner verify --print-certs .v2/iran-nav-v2.0.1.apk | grep -E "DN|SHA-256" | tee -a out/checks/update-compat.txt
-          echo "v3.0.0:" | tee -a out/checks/update-compat.txt
-          $BT/apksigner verify --print-certs out/apk/iran-nav-v3.0.0-universal.apk | grep -E "DN|SHA-256" | tee -a out/checks/update-compat.txt
+          echo "v$VER:" | tee -a out/checks/update-compat.txt
+          $BT/apksigner verify --print-certs out/apk/iran-nav-v$VER-universal.apk | grep -E "DN|SHA-256" | tee -a out/checks/update-compat.txt
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -175,15 +178,20 @@ jobs:
           path: out/apk/*.apk
 
       # ---------------------------------------------------------------- انتشار
-      - name: Publish GitHub Release app-v3.0.0
-        if: github.event_name == 'push' || github.event.inputs.release == 'true'
+      # push: فقط وقتی ریلیز app-v<versionName> هنوز وجود ندارد منتشر می‌شود (نسخه‌های منتشرشده بازنویسی نمی‌شوند)
+      - name: Publish GitHub Release app-v<versionName>
         env:
           GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event.inputs.release }}
         run: |
           set -euo pipefail
+          TAG="app-v$VER"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$FORCE" != "true" ]; then echo "release $TAG exists — skip"; exit 0; fi
+            gh release delete "$TAG" --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
+          fi
+          NOTES=docs/RELEASE_NOTES_V$VER.md; [ -f "$NOTES" ] || NOTES=docs/RELEASE_NOTES_V3.md
           cp out/checks/glyph-check-regular.png out/apk/ 2>/dev/null || true
-          # انتشار دوباره روی سر شاخه: ریلیز و تگ قبلی app-v3.0.0 (اگر باشد) حذف و از نو ساخته می‌شود
-          gh release delete app-v3.0.0 --cleanup-tag -y -R "$GITHUB_REPOSITORY" 2>/dev/null || true
-          git push origin :refs/tags/app-v3.0.0 2>/dev/null || true
-          gh release create app-v3.0.0 out/apk/* --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
-              --title "مسیریاب ایران v3.0.0 (MapLibre)" --notes-file docs/RELEASE_NOTES_V3.md
+          cp out/checks/speedometer-digits.png out/apk/ 2>/dev/null || true
+          gh release create "$TAG" out/apk/* --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+              --title "مسیریاب ایران v$VER (MapLibre)" --notes-file "$NOTES"
