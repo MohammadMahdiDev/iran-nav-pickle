@@ -41,6 +41,15 @@ data class MapTheme(
     val uiText: String,
     val uiTextDim: String,
     val uiSurface: String,
+    // v3.6.0: سیستم رنگ رابط (پیش‌فرض‌ها برای تم‌های قدیمی)
+    /** رنگ متن/آیکن روی رنگ تأکید (دکمهٔ اصلی، آیکن مانور) */
+    val onAccent: String = "#1A1622",
+    /** سطح کارت‌ها و bottom sheet (مات، بدون شفافیت) */
+    val card: String = uiSurface,
+    /** خط جداکننده و دستگیرهٔ sheet */
+    val divider: String = glassBorder,
+    /** ارتفاع سایهٔ کارت‌ها (dp) */
+    val elevationDp: Float = 8f,
 )
 
 object Themes {
@@ -270,7 +279,131 @@ object Themes {
         uiSurface = "#FFFFFF"
     )
 
-    val ALL = listOf(LAPIS_GOLD, MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)
+    /**
+     * v3.6.0 «روز روشن» — تم روشن پیش‌فرض: زمینهٔ خاکستری-گرم آرام، خیابان‌های سفید با لبهٔ خاکستری، سلسله‌مراتب
+     * واضح (بزرگراه نارنجی، بزرگ‌راه درجه‌یک زرد کم‌رنگ، شریانی کرم)، آبیِ تأکید یک‌دست برای رابط و مسیر.
+     */
+    val NOON_CLEAR = MapTheme(
+        id = "noon_clear",
+        nameFa = "روز روشن",
+        subtitleFa = "روشن و آرام؛ سلسله‌مراتب واضح راه‌ها (پیش‌فرض)",
+        isDark = false,
+        background = "#F2F1EE",
+        landuse = mapOf(
+            "residential" to "#EDEBE7", "commercial" to "#EEE8E6", "retail" to "#F1E6E3",
+            "industrial" to "#E7E6E3", "education" to "#E6ECF1", "hospital" to "#F4E4E4",
+            "institutional" to "#ECE9EE", "military" to "#E8E6E2", "construction" to "#EAE7E0",
+            "cemetery" to "#DDE8DB", "farmland" to "#E8EEDC", "green" to "#D8ECD6",
+            "forest" to "#CDE5CC", "grass" to "#DCEED6", "park" to "#D3EBD3",
+            "religious" to "#ECE7EF", "water" to "#BFDDF0"
+        ),
+        landuseFallback = "#EDEBE7",
+        park = mapOf(
+            "park" to "#CFE8CF", "garden" to "#C8E5C8", "forest" to "#C1DFC3",
+            "grass" to "#D6ECCF", "pitch" to "#C2E4C6", "golf" to "#C6E6C3",
+            "wetland" to "#CBE1E6", "cemetery" to "#D8E6D5", "green" to "#D3EAD1"
+        ),
+        parkFallback = "#CFE8CF",
+        water = "#AFD6EE",
+        waterway = "#8EC3E4",
+        buildingLow = "#E2E0DC",
+        buildingMid = "#D9D6D1",
+        buildingHigh = "#CBC7C1",
+        buildingOpacity = 0.95,
+        roadCasing = "#BDB8B0",
+        roadFill = mapOf(
+            "motorway" to "#F2A25C", "trunk" to "#F6BE73", "primary" to "#FADF93",
+            "secondary" to "#FFF3C9", "tertiary" to "#FFFFFF", "residential" to "#FFFFFF",
+            "living" to "#FBFAF8", "service" to "#F8F7F4", "pedestrian" to "#F1EEE9",
+            "track" to "#F3F0EA", "path" to "#F3F1EC"
+        ),
+        highwayAccent = "#D9823A",
+        rail = "#B3AEA6",
+        label = "#1F2430",
+        labelMinor = "#4A5060",
+        labelMajor = "#2B2A33",
+        labelHalo = "#FFFFFF",
+        place = "#1C2231",
+        placeSub = "#3F4A62",
+        poiLabel = "#4A5163",
+        poiHalo = "#FFFFFF",
+        accent = "#1F6FEB",
+        accentSoft = "#331F6FEB",
+        danger = "#D93A3A",
+        glass = "#F2FFFFFF",
+        glassBorder = "#1F0B1530",
+        uiText = "#141A26",
+        uiTextDim = "#5B6475",
+        uiSurface = "#FFFFFF",
+        onAccent = "#FFFFFF",
+        card = "#FFFFFF",
+        divider = "#1F0B1530",
+        elevationDp = 10f
+    )
 
-    fun byId(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: LAPIS_GOLD
+    /**
+     * v3.6.0 «شب رانندگی» — پرکنتراست برای شب: زمینهٔ تقریباً سیاه، راه‌ها از خاکستری روشن تا زرد/کهربایی با
+     * روشنایی رو به افزایش بر اساس اهمیت، برچسب‌های سفید با هالهٔ سیاه، تأکید فیروزه‌ای روشن.
+     */
+    val NIGHT_DRIVE = MapTheme(
+        id = "night_drive",
+        nameFa = "شب رانندگی",
+        subtitleFa = "پرکنتراست برای رانندگی در شب",
+        isDark = true,
+        background = "#07090D",
+        landuse = mapOf(
+            "residential" to "#0C0F15", "commercial" to "#10131A", "retail" to "#12141C",
+            "industrial" to "#0D1016", "education" to "#0D1319", "hospital" to "#161116",
+            "institutional" to "#0F1218", "military" to "#0B0D12", "construction" to "#0D0F14",
+            "cemetery" to "#0B1511", "farmland" to "#0C1410", "green" to "#0B1A14",
+            "forest" to "#091811", "grass" to "#0B1C15", "park" to "#0A1D16",
+            "religious" to "#121118", "water" to "#071A2A"
+        ),
+        landuseFallback = "#0C0F15",
+        park = mapOf(
+            "park" to "#0B2019", "garden" to "#0C231B", "forest" to "#0A1C15",
+            "grass" to "#0C2119", "pitch" to "#0E281E", "golf" to "#0D261C",
+            "wetland" to "#0A1C24", "cemetery" to "#0B1712", "green" to "#0B1F18"
+        ),
+        parkFallback = "#0B2019",
+        water = "#0A2740",
+        waterway = "#1C5C86",
+        buildingLow = "#151922",
+        buildingMid = "#1B202B",
+        buildingHigh = "#252C3A",
+        buildingOpacity = 0.9,
+        roadCasing = "#000000",
+        roadFill = mapOf(
+            "motorway" to "#FFB020", "trunk" to "#F2C14E", "primary" to "#E8E2C8",
+            "secondary" to "#B9BEC9", "tertiary" to "#8D93A0", "residential" to "#5E6472",
+            "living" to "#535966", "service" to "#434855", "pedestrian" to "#4A4F5C",
+            "track" to "#3C414C", "path" to "#3A3F4A"
+        ),
+        highwayAccent = "#FFD060",
+        rail = "#4A5060",
+        label = "#FFFFFF",
+        labelMinor = "#D5DAE4",
+        labelMajor = "#FFE7A8",
+        labelHalo = "#000000",
+        place = "#FFFFFF",
+        placeSub = "#9FE8FF",
+        poiLabel = "#D8DDE8",
+        poiHalo = "#000000",
+        accent = "#2FD3FF",
+        accentSoft = "#332FD3FF",
+        danger = "#FF5A4E",
+        glass = "#F0101319",
+        glassBorder = "#402FD3FF",
+        uiText = "#FFFFFF",
+        uiTextDim = "#AAB2C2",
+        uiSurface = "#12151C",
+        onAccent = "#04121A",
+        card = "#141821",
+        divider = "#33FFFFFF",
+        elevationDp = 12f
+    )
+
+    val ALL = listOf(NOON_CLEAR, NIGHT_DRIVE, LAPIS_GOLD, MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)
+
+    fun byId(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: NOON_CLEAR
 }

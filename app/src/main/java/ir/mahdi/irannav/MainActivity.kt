@@ -57,6 +57,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import ir.mahdi.irannav.search.PlaceHit
 import ir.mahdi.irannav.search.SearchIndex
 import ir.mahdi.irannav.search.SearchRank
+import ir.mahdi.irannav.ui.ManeuverIconView
 import ir.mahdi.irannav.ui.SearchPanel
 import org.maplibre.geojson.Feature
 import ir.mahdi.irannav.core.Geo
@@ -432,9 +433,10 @@ class MainActivity : Activity() {
         driveButtonIcon.setColorFilter(Color.parseColor(theme.accent))
         driveButton.background = roundedBg(
             if (drivingMode) blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.accent), 0.22f) else Color.parseColor(theme.glass),
-            26f, Color.parseColor(theme.glassBorder), 1f
+            28f, Color.parseColor(theme.divider), 1f
         )
         driveButtonText.setTextColor(Color.parseColor(if (drivingMode) theme.accent else theme.uiText))
+        driveButton.contentDescription = if (drivingMode) "بازگشت به نمای دوبعدی" else "رفتن به حالت رانندگی"
         gauge.limitKmh = currentLimit
         updateGaugeVisibility()
     }
@@ -684,12 +686,11 @@ class MainActivity : Activity() {
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
         card.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        card.background = roundedBg(Color.parseColor(theme.uiSurface), 22f, Color.parseColor(theme.glassBorder), 1f)
         card.setPadding(dp(16), dp(12), dp(16), dp(12))
         card.isClickable = true
         val t = TextView(this)
         t.text = h.title
-        t.textSize = 17f
+        t.textSize = 19f
         t.setTypeface(resources.getFont(R.font.vazirmatn_bold))
         t.setTextColor(Color.parseColor(theme.uiText))
         card.addView(t)
@@ -708,28 +709,34 @@ class MainActivity : Activity() {
         go.textSize = 15f
         go.gravity = Gravity.CENTER
         go.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        go.setTextColor(Color.parseColor("#1A1622"))
-        go.background = roundedBg(Color.parseColor(theme.accent), 20f, Color.parseColor("#33FFFFFF"), 1f)
+        go.setTextColor(Color.parseColor(theme.onAccent))
+        go.background = roundedBg(Color.parseColor(theme.accent), 24f, Color.parseColor("#22FFFFFF"), 1f)
+        go.elevation = dp(2).toFloat()
         go.setOnClickListener { routeTo(h) }
-        row.addView(go, LinearLayout.LayoutParams(0, dp(44), 1f))
+        row.addView(go, LinearLayout.LayoutParams(0, dp(52), 1f))
+        row.addView(closeButton { clearPlace() }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(8) })
+        card.addView(row)
+        placeCard = card
+        attachSheet(card, 380)
+    }
+
+    /** v3.6.0: دکمهٔ بستن ✕ با هدف لمسی ۵۲dp و توضیح فارسی */
+    private fun closeButton(onClick: () -> Unit): TextView {
         val x = TextView(this)
         x.text = "✕"
         x.textSize = 18f
         x.gravity = Gravity.CENTER
         x.setTextColor(Color.parseColor(theme.uiText))
-        x.setOnClickListener { clearPlace() }
-        row.addView(x, LinearLayout.LayoutParams(dp(48), dp(44)))
-        card.addView(row)
-        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-        lp.setMargins(dp(12), 0, dp(12), dp(if (landscapeNow()) 12 else 200))
-        if (landscapeNow()) { lp.width = dp(380); lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
-        overlay.addView(card, lp)
-        placeCard = card
+        x.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.divider), 1f)
+        x.contentDescription = "بستن"
+        x.setOnClickListener { onClick() }
+        return x
     }
 
     private fun clearPlace() {
         placeCard?.let { overlay.removeView(it) }
         placeCard = null
+        liftBottomWidgets()
         pinned = null
         pushPin()
         if (!navActive && routeCard == null) followSuspended = false
@@ -752,6 +759,7 @@ class MainActivity : Activity() {
     private var navBanner: LinearLayout? = null
     private var navBannerMain: TextView? = null
     private var navBannerSub: TextView? = null
+    private var navBannerIcon: ManeuverIconView? = null
     private var navInfo: TextView? = null
     private var lastRerouteMs = 0L
     private var routing = false
@@ -896,9 +904,11 @@ class MainActivity : Activity() {
         b.textSize = if (landscapeNow()) 15f else 14f
         b.gravity = Gravity.CENTER
         b.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        b.setTextColor(if (primary) Color.parseColor("#1A1622") else Color.parseColor(theme.uiText))
-        b.background = if (primary) roundedBg(Color.parseColor(theme.accent), 20f, Color.parseColor("#33FFFFFF"), 1f)
-        else roundedBg(Color.parseColor(theme.glass), 20f, Color.parseColor(theme.glassBorder), 1f)
+        b.setTextColor(if (primary) Color.parseColor(theme.onAccent) else Color.parseColor(theme.uiText))
+        b.background = if (primary) roundedBg(Color.parseColor(theme.accent), 24f, Color.parseColor("#22FFFFFF"), 1f)
+        else roundedBg(Color.parseColor(theme.glass), 24f, Color.parseColor(theme.divider), 1f)
+        b.minHeight = dp(48)
+        b.contentDescription = text.replace("\n", " ")
         b.setPadding(dp(12), 0, dp(12), 0)
         b.setOnClickListener { onClick() }
         return b
@@ -911,7 +921,6 @@ class MainActivity : Activity() {
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
         card.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        card.background = roundedBg(Color.parseColor(theme.uiSurface), 22f, Color.parseColor(theme.glassBorder), 1f)
         card.setPadding(dp(16), dp(12), dp(16), dp(12))
         card.isClickable = true
         fun line(text: String, size: Float, bold: Boolean, color: String): TextView {
@@ -927,10 +936,10 @@ class MainActivity : Activity() {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.setPadding(0, dp(8), 0, 0)
-            row.addView(navButton("پایان مسیریابی", false) { endNavigation() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            row.addView(navButton("پایان مسیریابی", false) { endNavigation() }, LinearLayout.LayoutParams(0, dp(52), 1f))
             card.addView(row)
         } else {
-            line("به: " + dest.title, 16f, true, theme.uiText)
+            line("به: " + dest.title, 18f, true, theme.uiText)
             val from = line("از: " + (navOrigin?.title ?: "موقعیت فعلی") + "  (تغییر)", 13f, false, theme.accent)
             from.setOnClickListener { openSearch(forOrigin = true) }
             line(if (p != null) summary(p) else (message ?: ""), 14f, p != null, if (p != null) theme.uiText else theme.uiTextDim)
@@ -953,25 +962,18 @@ class MainActivity : Activity() {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.setPadding(0, dp(10), 0, 0)
-            if (p != null) row.addView(navButton("شروع", true) { startNavigation() }, LinearLayout.LayoutParams(0, dp(44), 1.3f))
-            val modeLp = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(8) }
+            if (p != null) row.addView(navButton("شروع", true) { startNavigation() }, LinearLayout.LayoutParams(0, dp(52), 1.3f))
+            val modeLp = LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8) }
             row.addView(navButton(if (navMode == TravelMode.CAR) "خودرو ⇄ پیاده" else "پیاده ⇄ خودرو", false) {
                 navMode = if (navMode == TravelMode.CAR) TravelMode.FOOT else TravelMode.CAR
                 computeRoute(fitCamera = true)
             }, modeLp)
-            val x = TextView(this)
-            x.text = "✕"; x.textSize = 18f; x.gravity = Gravity.CENTER
-            x.setTextColor(Color.parseColor(theme.uiText))
-            x.setOnClickListener { endNavigation() }
-            row.addView(x, LinearLayout.LayoutParams(dp(48), dp(44)))
+            row.addView(closeButton { endNavigation() }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(8) })
             card.addView(row)
         }
-        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-        // عمودی: بالای دکمه‌های «موقعیت من» و ثبت سریع تا آن‌ها را نپوشاند
-        lp.setMargins(dp(12), 0, dp(12), bottomInset + dp(if (landscapeNow()) 12 else 184))
-        if (landscapeNow()) { lp.width = dp(420); lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
-        overlay.addView(card, lp)
+        // v3.6.0: bottom sheet در حالت عمودی؛ دکمه‌های پایین بالای آن می‌روند (liftBottomWidgets)
         routeCard = card
+        attachSheet(card, 420)
     }
 
     private fun startNavigation() {
@@ -1004,8 +1006,9 @@ class MainActivity : Activity() {
         pushRoute()
         routeCard?.let { overlay.removeView(it) }
         routeCard = null; navInfo = null
+        liftBottomWidgets()
         navBanner?.let { overlay.removeView(it) }
-        navBanner = null
+        navBanner = null; navBannerIcon = null
         topBar.visibility = View.VISIBLE
         // «به مقصد رسیدید» با پایان مسیریابی بریده نمی‌شود
         voice.stop(keepArrival = !stopVoice)
@@ -1020,36 +1023,51 @@ class MainActivity : Activity() {
         val b = LinearLayout(this)
         b.orientation = LinearLayout.VERTICAL
         b.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        b.background = roundedBg(blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.accent), 0.18f), 22f, Color.parseColor(theme.accent), 1f)
-        b.setPadding(dp(16), dp(10), dp(16), dp(10))
+        // v3.6.0: بنر تازه — آیکن بزرگ مانور (Canvas) + فاصلهٔ درشت + متن دستور (همان s.text) + دکمهٔ صدا
+        styleCard(b, 26f)
+        b.setPadding(dp(14), dp(12), dp(14), dp(12))
+        val land = landscapeNow()
+        val icon = ManeuverIconView(this)
+        icon.bg = Color.parseColor(theme.accent)
+        icon.fg = Color.parseColor(theme.onAccent)
+        icon.contentDescription = "نماد مانور بعدی"
         val main = TextView(this)
-        main.textSize = if (landscapeNow()) 20f else 18f
+        main.textSize = if (land) 18f else 16f
         main.setTypeface(resources.getFont(R.font.vazirmatn_bold))
         main.setTextColor(Color.parseColor(theme.uiText))
         main.maxLines = 2
+        main.setTextColor(Color.parseColor(theme.uiText))
         val sub = TextView(this)
-        sub.textSize = if (landscapeNow()) 15f else 13.5f
-        sub.setTextColor(Color.parseColor(theme.accent))
+        sub.textSize = if (land) 30f else 26f
+        sub.setTextColor(Color.parseColor(theme.uiText))
         sub.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        // v3.5.0: دکمهٔ بی‌صدا/باصدا کنار فاصله (متن دستور بنر تغییر نمی‌کند)
-        val top = LinearLayout(this)
-        top.orientation = LinearLayout.HORIZONTAL
-        top.gravity = Gravity.CENTER_VERTICAL
-        top.addView(sub, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sub.maxLines = 1
+        sub.includeFontPadding = false
+        // v3.5.0: دکمهٔ بی‌صدا/باصدا (v3.6.0: هدف لمسی ۴۸dp)؛ متن دستور بنر تغییر نمی‌کند
         val mute = TextView(this)
         mute.gravity = Gravity.CENTER
         mute.textSize = 18f
-        mute.background = roundedBg(Color.parseColor(theme.glass), 18f, Color.parseColor(theme.glassBorder), 1f)
+        mute.background = roundedBg(Color.parseColor(theme.glass), 24f, Color.parseColor(theme.divider), 1f)
         mute.setOnClickListener { toggleMute() }
-        top.addView(mute, LinearLayout.LayoutParams(dp(40), dp(36)))
         navMuteButton = mute
         refreshMuteButton()
-        b.addView(top); b.addView(main)
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.addView(sub); col.addView(main)
+        val rowB = LinearLayout(this)
+        rowB.orientation = LinearLayout.HORIZONTAL
+        rowB.gravity = Gravity.CENTER_VERTICAL
+        rowB.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        val isz = if (land) 84 else 72
+        rowB.addView(icon, LinearLayout.LayoutParams(dp(isz), dp(isz)))
+        rowB.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
+        rowB.addView(mute, LinearLayout.LayoutParams(dp(48), dp(48)))
+        b.addView(rowB)
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
         lp.setMargins(sideInset + dp(12), topInset + dp(10), sideInset + dp(12), 0)
         if (landscapeNow()) { lp.width = dp(520); lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
         overlay.addView(b, lp)
-        navBanner = b; navBannerMain = main; navBannerSub = sub
+        navBanner = b; navBannerMain = main; navBannerSub = sub; navBannerIcon = icon
         updateNavBanner(null)
     }
 
@@ -1059,8 +1077,11 @@ class MainActivity : Activity() {
         val idx = u?.nextStepIndex ?: steps.indexOfFirst { it.maneuver != Maneuver.DEPART }.coerceAtLeast(0)
         val s = steps.getOrNull(idx) ?: return
         navBannerMain?.text = s.text
+        navBannerIcon?.set(s.maneuver, s.exit)
         val d = u?.distanceToNextM ?: (s.atM)
-        navBannerSub?.text = if (u?.offRoute == true) "خارج از مسیر — در حال مسیریابی دوباره" else Instructions.spokenDistance(d)
+        val off = u?.offRoute == true
+        navBannerSub?.text = if (off) "خارج از مسیر — در حال مسیریابی دوباره" else Instructions.spokenDistance(d)
+        navBannerSub?.textSize = if (off) 16f else if (landscapeNow()) 30f else 26f
         navInfo?.text = summary(p, u?.remainingM)
     }
 
@@ -1216,7 +1237,8 @@ class MainActivity : Activity() {
         close.setColorFilter(Color.parseColor(theme.uiTextDim))
         close.setPadding(dp(8), dp(8), dp(8), dp(8))
         close.setOnClickListener { closeSettings() }
-        header.addView(close, LinearLayout.LayoutParams(dp(36), dp(36)))
+        close.contentDescription = "بستن تنظیمات"
+        header.addView(close, LinearLayout.LayoutParams(dp(48), dp(48)))
         card.addView(header)
 
         val sub = TextView(this)
@@ -1389,6 +1411,53 @@ class MainActivity : Activity() {
         }
     }
 
+    /** v3.6.0: پس‌زمینهٔ bottom sheet (فقط گوشه‌های بالا گرد) */
+    private fun sheetBg(color: Int, radiusDp: Float, strokeColor: Int): GradientDrawable {
+        val r = radiusDp * resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setColor(color)
+            setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), strokeColor)
+        }
+    }
+
+    /** v3.6.0: کارت گوشه‌گرد با سایه (elevation) از سیستم رنگ تم */
+    private fun styleCard(v: View, radiusDp: Float = 24f) {
+        v.background = roundedBg(Color.parseColor(theme.card), radiusDp, Color.parseColor(theme.divider), 1f)
+        v.elevation = dp(theme.elevationDp.toInt()).toFloat()
+    }
+
+    /** v3.6.0: کارت پایین در حالت عمودی به شکل bottom sheet (لبهٔ پایین، گوشه‌های بالا گرد، دستگیره)؛ در افقی کارت شناور */
+    private fun attachSheet(card: LinearLayout, landscapeWidthDp: Int) {
+        if (landscapeNow()) {
+            styleCard(card, 24f)
+            val lp = FrameLayout.LayoutParams(dp(landscapeWidthDp), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            lp.setMargins(dp(12), 0, dp(12), bottomInset + dp(12))
+            overlay.addView(card, lp)
+            return
+        }
+        card.background = sheetBg(Color.parseColor(theme.card), 28f, Color.parseColor(theme.divider))
+        card.elevation = dp(16).toFloat()
+        val handle = View(this)
+        handle.background = roundedBg(Color.parseColor(theme.uiTextDim), 3f, 0, 0f)
+        handle.alpha = 0.45f
+        card.addView(handle, 0, LinearLayout.LayoutParams(dp(40), dp(5)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
+        card.setPadding(sideInset + dp(20), dp(10), sideInset + dp(20), bottomInset + dp(16))
+        overlay.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        card.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (v.parent != null) liftBottomWidgets() }
+    }
+
+    /** v3.6.0: دکمه‌های پایین (موقعیت من، ثبت سریع، رانندگی، سرعت‌سنج) بالای bottom sheet می‌روند تا پوشیده نشوند */
+    private fun liftBottomWidgets() {
+        if (!::driveButton.isInitialized) return
+        val sheet = listOfNotNull(routeCard, placeCard as? LinearLayout).filter { it.parent != null }
+        val h = if (landscapeNow()) 0 else (sheet.maxOfOrNull { it.height } ?: 0)
+        val lift = if (h > 0) -(h - bottomInset).coerceAtLeast(0).toFloat() else 0f
+        for (v in listOf<View>(driveButton, recordWrap, myLocButton, gauge, attribution)) v.animate().translationY(lift).setDuration(180).start()
+    }
+
     /** کپسول تیرهٔ نیمه‌شفاف برای برچسب‌های شناور روی نقشه (در هر دو تم شب و روز خوانا) */
     private fun labelCapsule(): GradientDrawable = roundedBg(LABEL_CAPSULE, 12f, LABEL_CAPSULE_BORDER, 0.8f)
 
@@ -1459,7 +1528,8 @@ class MainActivity : Activity() {
         modeButton.addView(modeIcon, FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER))
         modeButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
         modeButton.setOnClickListener { toggleDriving() }
-        val modeLp = LinearLayout.LayoutParams(dp(48), dp(48))
+        modeButton.contentDescription = "تغییر نمای نقشه: دوبعدی یا حالت رانندگی"
+        val modeLp = LinearLayout.LayoutParams(dp(52), dp(52))
         modeLp.marginStart = dp(8)
         topBar.addView(modeButton, modeLp)
 
@@ -1468,7 +1538,8 @@ class MainActivity : Activity() {
         settingsButton.addView(setIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         settingsButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
         settingsButton.setOnClickListener { openSettings() }
-        val setLp = LinearLayout.LayoutParams(dp(48), dp(48))
+        settingsButton.contentDescription = "تنظیمات"
+        val setLp = LinearLayout.LayoutParams(dp(52), dp(52))
         setLp.marginStart = dp(8)
         topBar.addView(settingsButton, setLp)
 
@@ -1526,6 +1597,7 @@ class MainActivity : Activity() {
         val recIcon = tintedIcon(R.drawable.ic_camera, Color.parseColor("#1A1622"), 24)
         recordButton.addView(recIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         recordButton.setOnClickListener { askQuickRecord() }
+        recordButton.contentDescription = "ثبت سریع دوربین یا خطر در این نقطه"
         recordWrap.addView(recordButton)
         val recLabel = TextView(this)
         recLabel.text = "ثبت سریع"
@@ -1569,8 +1641,12 @@ class MainActivity : Activity() {
         if (!::overlay.isInitialized) return
         root.setBackgroundColor(Color.parseColor(theme.background))
         pill.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.glassBorder), 1f)
-        modeButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
-        settingsButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
+        modeButton.background = roundedBg(Color.parseColor(theme.glass), 28f, Color.parseColor(theme.divider), 1f)
+        settingsButton.background = roundedBg(Color.parseColor(theme.glass), 28f, Color.parseColor(theme.divider), 1f)
+        // v3.6.0: سایهٔ یکسان برای FABها و نوار جستجو
+        for (v in listOf<View>(pill, modeButton, settingsButton, myLocButton, recordButton, driveButton)) v.elevation = dp(6).toFloat()
+        myLocButton.background = roundedBg(Color.parseColor(theme.glass), 28f, Color.parseColor(theme.divider), 1f)
+        (myLocButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.accent))
         alertBanner.background = roundedBg(
             blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.danger), 0.28f),
             20f, Color.parseColor(theme.danger), 1f
@@ -1586,7 +1662,7 @@ class MainActivity : Activity() {
         gauge.textDim = Color.parseColor(theme.uiTextDim)
         gauge.invalidate()
 
-        recordButton.background = roundedBg(Color.parseColor(theme.accent), 30f, Color.parseColor("#33FFFFFF"), 1f)
+        recordButton.background = roundedBg(Color.parseColor(theme.accent), 34f, Color.parseColor("#22FFFFFF"), 1f)
         if (::recordWrap.isInitialized) {
             (recordWrap.getChildAt(1) as? TextView)?.setTextColor(LABEL_TEXT)
         }
@@ -1596,7 +1672,7 @@ class MainActivity : Activity() {
         (modeButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.accent))
         (settingsButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.uiText))
         (alertBanner.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.danger))
-        (recordButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor("#1A1622"))
+        (recordButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.onAccent))
         applyDrivingUi()
         applySystemBarAppearance()
     }
@@ -1720,12 +1796,12 @@ class MainActivity : Activity() {
                 bottomMargin = bottomInset + dp(14)
                 marginEnd = side
             }
-            driveButton.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)).apply {
+            driveButton.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 bottomMargin = bottomInset + dp(22)
             }
             driveButtonText.textSize = 12.5f
-            recordButton.layoutParams = LinearLayout.LayoutParams(dp(58), dp(58))
+            recordButton.layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
             (recordButton.getChildAt(0) as ImageView).layoutParams =
                 FrameLayout.LayoutParams(dp(26), dp(26)).apply { gravity = Gravity.CENTER }
             recordWrap.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -1734,7 +1810,7 @@ class MainActivity : Activity() {
                 marginStart = side
             }
             (recordWrap.getChildAt(1) as TextView).textSize = 10.5f
-            myLocButton.layoutParams = FrameLayout.LayoutParams(dp(50), dp(50)).apply {
+            myLocButton.layoutParams = FrameLayout.LayoutParams(dp(56), dp(56)).apply {
                 gravity = Gravity.BOTTOM or Gravity.START
                 bottomMargin = bottomInset + dp(122)
                 marginStart = side + dp(4)
