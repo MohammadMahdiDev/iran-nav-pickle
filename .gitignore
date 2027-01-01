@@ -16,3 +16,7 @@ packages/
 *.spart
 *.part
 *.stats.json
+
+# گلیف‌پک PBF در CI با tools/build_glyphs.py ساخته می‌شود (v2 نسخهٔ وارونه را کامیت کرده بود)
+app/src/main/assets/glyphs/
+out/

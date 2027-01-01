@@ -70,7 +70,7 @@ class MainActivity : Activity() {
     private var style: Style? = null
     private var styleLoaded = false
 
-    private var theme: MapTheme = Themes.MIDNIGHT_OPAL
+    private var theme: MapTheme = Themes.LAPIS_GOLD
     private var drivingMode = false
     private var landscape = false
 
@@ -149,7 +149,9 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences("irannav_v2", MODE_PRIVATE)
         theme = Themes.byId(prefs.getString("theme_id", null))
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        drivingMode = if (prefs.contains("driving_mode")) prefs.getBoolean("driving_mode", false) else landscape
+        // v3: نمایش افقی (مانیتور خودرو ۱۰۲۴×۶۰۰) همیشه با حالت رانندگی سه‌بعدی شروع می‌شود؛
+        // در گوشی عمودی مرور عادی دوبعدی از بالا (tilt=0) پیش‌فرض است و انتخاب کاربر حفظ می‌شود.
+        drivingMode = if (landscape) true else prefs.getBoolean("driving_mode_port", false)
         assets = MapAssets(this)
         mapInfo = assets.ensureInstalled()
         manualStore = ManualPointStore(File(filesDir, "manual_points.json"))
@@ -367,7 +369,7 @@ class MainActivity : Activity() {
 
     private fun toggleDriving() {
         drivingMode = !drivingMode
-        prefs.edit().putBoolean("driving_mode", drivingMode).apply()
+        if (!landscape) prefs.edit().putBoolean("driving_mode_port", drivingMode).apply()
         applyDrivingUi()
         val m = map ?: return
         val loc = lastLocation
@@ -377,7 +379,7 @@ class MainActivity : Activity() {
         } else {
             CameraPosition.Builder().target(target).zoom(15.2).tilt(0.0).bearing(0.0).build()
         }
-        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 750)
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 1200)
     }
 
     private fun applyDrivingUi() {

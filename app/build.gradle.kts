@@ -11,25 +11,47 @@ android {
         applicationId = "ir.mahdi.irannav"
         minSdk = 27
         targetSdk = 34
-        versionCode = 20001
-        versionName = "2.0.1"
+        versionCode = 30000
+        versionName = "3.0.0"
         vectorDrawables { useSupportLibrary = false }
-        ndk {
-            // Honor X9b (arm64-v8a) و مانیتور خودرو FYT UIS8141E (armeabi-v7a)
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    }
+
+    // Honor X9b (arm64-v8a) و مانیتور خودرو FYT UIS8141E (armeabi-v7a):
+    // یک APK جدا برای هر ABI + یک APK جامع (universal) فقط با همین دو ABI.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
         }
     }
 
+    // v3: کلید امضای انتشار از Secrets مخزن (RELEASE_KEYSTORE_*) در CI خوانده می‌شود؛
+    // keystore و رمزها هرگز در مخزن کامیت نمی‌شوند. بدون آن‌ها به کلید debug برمی‌گردد.
+    val releaseKs = System.getenv("RELEASE_KEYSTORE_FILE")?.let { File(it) }?.takeIf { it.isFile }
     signingConfigs {
         getByName("debug") {
             val ks = File(System.getenv("HOME") ?: System.getProperty("user.home") ?: ".", ".android/debug.keystore")
             if (ks.isFile) storeFile = ks
         }
+        if (releaseKs != null) {
+            create("release") {
+                storeFile = releaseKs
+                storeType = "pkcs12"
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "irannav"
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseKs != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             // R8 خاموش می‌ماند تا کلاس‌های JNI/MapLibre دست‌نخورده بمانند؛ قواعد -keep هم برای
             // بیلدهای آینده با minify فعال در proguard-rules.pro آماده است.
             isMinifyEnabled = false
@@ -47,6 +69,8 @@ android {
     lint { checkReleaseBuilds = false; abortOnError = false }
     testOptions { unitTests.isReturnDefaultValues = true }
     packaging {
+        // فقط دو ABI هدف؛ x86/x86_64 کتابخانهٔ MapLibre از APK جامع هم حذف می‌شود.
+        jniLibs { excludes += listOf("lib/x86/**", "lib/x86_64/**") }
         resources {
             excludes += listOf(
                 "/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.version", "DebugProbesKt.bin",

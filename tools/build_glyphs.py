@@ -171,8 +171,11 @@ def render_sdf(face, char_index):
     d = signed * (256.0 / 8.0)  # radius=8 در foundry
     n = np.clip(d + CUTOFF * 256.0, 0, 255)
     bitmap = (255 - n).astype(np.uint8)
-    # foundry ردیف‌ها را از پایین به بالا در bitmap می‌چیند (ypos = H - y - 1)
-    bitmap = bitmap[::-1, :]
+    # ⚠️ رفع وارونگی v2: آرایهٔ بالا از قبل «ردیف ۰ = بالای گلیف» است (چندضلعی‌ها با
+    # y_تصویر = H - y_فونت رسم شده‌اند). MapLibre هم بیت‌مپ را دقیقاً بالا-به-پایین می‌خواند
+    # (در sdf_glyph_foundry نیز ypos = H - y - 1 فقط تبدیل مختصات فونتِ رو-به-بالا به ردیف
+    # رو-به-پایین است). نسخهٔ v2 اینجا دوباره bitmap[::-1] می‌زد و همهٔ حروف وارونه می‌شدند.
+    # هیچ وارونه‌سازی اضافه‌ای لازم نیست؛ tools/check_glyphs.py این را در CI تضمین می‌کند.
     return dict(width=w, height=h, left=xmin, top=ymax - ascender, advance=advance,
                 bitmap=bitmap.tobytes())
 

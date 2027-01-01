@@ -45,7 +45,67 @@ data class MapTheme(
 
 object Themes {
 
-    /** «شبانهٔ اُپال» — پیش‌فرض: سرمه‌ای-بنفشِ عمیق، سبز-فیروزه‌ای آرام، کهربایی گرم */
+    /**
+     * «لاجورد و زر» — تم شبانهٔ پیش‌فرض v3، الهام از کاشی‌کاری گنبدهای اصفهان:
+     * زمینهٔ لاجوردیِ تقریباً سیاه، آب فیروزه‌ای، پارک‌های زمردی تیره، بزرگراه‌های زرِ مات
+     * با هالهٔ مسی، ساختمان‌های سه‌بعدی نیلی که با ارتفاع به فیروزه‌ای کم‌رنگ می‌رسند.
+     * عمداً متفاوت از پالت خاکستری-آبی گوگل‌مپ و سبز-سرمه‌ای نشان.
+     */
+    val LAPIS_GOLD = MapTheme(
+        id = "lapis_gold",
+        nameFa = "لاجورد و زر",
+        subtitleFa = "شب اصفهانی؛ لاجوردی، فیروزه و طلای مات",
+        isDark = true,
+        background = "#070B1A",
+        landuse = mapOf(
+            "residential" to "#0C1226", "commercial" to "#12163A", "retail" to "#161A40",
+            "industrial" to "#0E1224", "education" to "#0F1B33", "hospital" to "#1C1430",
+            "institutional" to "#10152E", "military" to "#0B0F1E", "construction" to "#0D1121",
+            "cemetery" to "#0C1C1E", "farmland" to "#0C1B1C", "green" to "#0B2626",
+            "forest" to "#082420", "grass" to "#0B2B28", "park" to "#0A2C29",
+            "religious" to "#191634", "water" to "#06283A"
+        ),
+        landuseFallback = "#0C1226",
+        park = mapOf(
+            "park" to "#0A2E2A", "garden" to "#0C3430", "forest" to "#082622",
+            "grass" to "#0B302B", "pitch" to "#0E3B33", "golf" to "#0D382F",
+            "wetland" to "#0A2A33", "cemetery" to "#0C1C1E", "green" to "#0B2A27"
+        ),
+        parkFallback = "#0A2E2A",
+        water = "#06324A",
+        waterway = "#137A8C",
+        buildingLow = "#18204A",
+        buildingMid = "#1F3462",
+        buildingHigh = "#2E6B86",
+        buildingOpacity = 0.9,
+        roadCasing = "#03050D",
+        roadFill = mapOf(
+            "motorway" to "#C9A25A", "trunk" to "#A8874E", "primary" to "#5B5A86",
+            "secondary" to "#44476F", "tertiary" to "#363A5E", "residential" to "#232846",
+            "living" to "#20243F", "service" to "#1A1E36", "pedestrian" to "#2C2F52",
+            "track" to "#1C2038", "path" to "#1A1D33"
+        ),
+        highwayAccent = "#E8C27A",
+        rail = "#3B4470",
+        label = "#F1EBDD",
+        labelMinor = "#B9C4E0",
+        labelMajor = "#F4D79A",
+        labelHalo = "#050814",
+        place = "#FBF3E2",
+        placeSub = "#8FE3DC",
+        poiLabel = "#CFD6EE",
+        poiHalo = "#050814",
+        accent = "#E3B766",
+        accentSoft = "#33E3B766",
+        danger = "#F0645A",
+        glass = "#E60A1024",
+        glassBorder = "#40E3B766",
+        uiText = "#F6EFDF",
+        uiTextDim = "#A9B3D1",
+        uiSurface = "#0D1430"
+    )
+
+    /** «شبانهٔ اُپال»: سرمه‌ای-بنفشِ عمیق، سبز-فیروزه‌ای آرام، کهربایی گرم */
     val MIDNIGHT_OPAL = MapTheme(
         id = "midnight_opal",
         nameFa = "شبانهٔ اُپال",
@@ -210,7 +270,7 @@ object Themes {
         uiSurface = "#FFFFFF"
     )
 
-    val ALL = listOf(MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)
+    val ALL = listOf(LAPIS_GOLD, MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)
 
-    fun byId(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: MIDNIGHT_OPAL
+    fun byId(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: LAPIS_GOLD
 }

@@ -1,0 +1,181 @@
+name: android-v3
+
+on:
+  push:
+    branches: [v3-maplibre]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "publish GitHub Release app-v3.0.0 after a green build"
+        default: "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-v3-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BBOX: "51.33,35.60,51.53,35.80"   # مرکز تا شرق تهران: ولیعصر، انقلاب، امام علی، محلاتی، خاوران، مینا، آیت‌الله سعیدی
+  MINZ: "10"
+  MAXZ: "16"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool >/dev/null
+          python3 -m pip install -q freetype-py numpy scipy pillow arabic-reshaper python-bidi osmium shapely mapbox-vector-tile
+
+      # ---------------------------------------------------------------- گلیف‌پک فارسی (بدون وارونگی Y)
+      - name: Build Vazirmatn glyph PBFs
+        run: |
+          rm -rf app/src/main/assets/glyphs
+          python3 tools/build_glyphs.py \
+            --font "Vazirmatn-Regular=app/src/main/res/font/vazirmatn_regular.ttf" \
+            --font "Vazirmatn-Bold=app/src/main/res/font/vazirmatn_bold.ttf" \
+            --out app/src/main/assets/glyphs
+          ls app/src/main/assets/glyphs/*/ | head -50
+
+      - name: Visual + orientation check of Persian glyphs
+        run: |
+          mkdir -p out/checks
+          python3 tools/check_glyphs.py --glyphs app/src/main/assets/glyphs/Vazirmatn-Regular \
+            --font app/src/main/res/font/vazirmatn_regular.ttf --png out/checks/glyph-check-regular.png
+          python3 tools/check_glyphs.py --glyphs app/src/main/assets/glyphs/Vazirmatn-Bold \
+            --font app/src/main/res/font/vazirmatn_bold.ttf --png out/checks/glyph-check-bold.png
+
+      # ---------------------------------------------------------------- MBTiles برداری تهران
+      - name: Cache mbtiles
+        id: mbcache
+        uses: actions/cache@v4
+        with:
+          path: out/tehran.mbtiles
+          key: mbtiles-v3-${{ env.BBOX }}-${{ env.MINZ }}-${{ env.MAXZ }}-${{ hashFiles('tools/build_mbtiles.py') }}
+
+      - name: Build Tehran mbtiles from OSM (Geofabrik, ODbL)
+        if: steps.mbcache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p out .work
+          curl -fsSL --retry 3 -o iran-latest.osm.pbf https://download.geofabrik.de/asia/iran/iran-latest.osm.pbf
+          ls -lh iran-latest.osm.pbf
+          osmium extract --strategy complete_ways --bbox "$BBOX" --overwrite -o .work/tehran.osm.pbf iran-latest.osm.pbf
+          rm -f iran-latest.osm.pbf
+          python3 tools/build_mbtiles.py --pbf .work/tehran.osm.pbf --bbox "$BBOX" --out out/tehran.mbtiles \
+            --minzoom "$MINZ" --maxzoom "$MAXZ" --name "تهران — مرکز تا شرق"
+
+      - name: Install mbtiles + coverage report
+        run: |
+          cp out/tehran.mbtiles app/src/main/assets/maps/tehran-sample.mbtiles
+          python3 tools/check_mbtiles.py app/src/main/assets/maps/tehran-sample.mbtiles | tee out/checks/mbtiles-coverage.txt
+
+      - name: Map preview (best effort)
+        continue-on-error: true
+        run: |
+          M=app/src/main/assets/maps/tehran-sample.mbtiles
+          python3 tools/preview_mbtiles.py --mbtiles $M --center 51.43,35.70 --zoom 13 --out out/checks/preview-tehran-z13.png
+          python3 tools/preview_mbtiles.py --mbtiles $M --center 51.495,35.650 --zoom 15.5 --out out/checks/preview-khavaran-mina-z15.5.png
+          python3 tools/preview_mbtiles.py --mbtiles $M --center 51.345,35.650 --zoom 15 --out out/checks/preview-saeedi-z15.png
+
+      # ---------------------------------------------------------------- اندروید
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore (from repo secrets)
+        env:
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
+            echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no RELEASE_KEYSTORE_B64 secret — falling back to debug signing"
+          fi
+
+      - name: Unit tests + assembleRelease
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
+
+      - name: Collect APKs
+        run: |
+          mkdir -p out/apk
+          for f in app/build/outputs/apk/release/*.apk; do
+            n=$(basename "$f" | sed -e 's/^app-/iran-nav-v3.0.0-/' -e 's/-release//')
+            cp "$f" "out/apk/$n"
+          done
+          ls -l out/apk
+
+      - name: Static checks (signature v2, badging, ABIs, LocationListener bytecode)
+        run: |
+          set -euo pipefail
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for f in out/apk/*.apk; do
+            echo "== $f"
+            $BT/apksigner verify --verbose --print-certs "$f" | grep -E "Verified using v2|Verified using v3|Signer #1 certificate (DN|SHA-256)" | tee -a out/checks/signing.txt
+            $BT/apksigner verify --verbose "$f" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+            $BT/aapt2 dump badging "$f" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code" | tee -a out/checks/badging.txt
+            $BT/aapt2 dump badging "$f" | grep -q "sdkVersion:'27'"
+            $BT/aapt2 dump permissions "$f" | grep -q "android.permission.ACCESS_NETWORK_STATE"
+            unzip -l "$f" | grep -E "lib/.*/libmaplibre.so|assets/(maps|glyphs)/" | awk '{print $1, $4}' | grep -E "libmaplibre|mbtiles|65024" || true
+            if unzip -l "$f" | grep -qE "lib/(x86|x86_64)/"; then echo "unexpected x86 libs"; exit 1; fi
+            rm -rf .dex && mkdir .dex && unzip -q -o "$f" 'classes*.dex' -d .dex
+            for d in .dex/classes*.dex; do $BT/dexdump "$d"; done > .dex/dump.txt
+            python3 tools/check_location_listener.py .dex/dump.txt | tee -a out/checks/bytecode.txt
+          done
+
+      - name: Compare signing cert with app-v2.0.1 (update compatibility)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          gh release download app-v2.0.1 -p 'iran-nav-v2.0.1.apk' -D .v2 -R "$GITHUB_REPOSITORY"
+          echo "v2.0.1:" | tee out/checks/update-compat.txt
+          $BT/apksigner verify --print-certs .v2/iran-nav-v2.0.1.apk | grep -E "DN|SHA-256" | tee -a out/checks/update-compat.txt
+          echo "v3.0.0:" | tee -a out/checks/update-compat.txt
+          $BT/apksigner verify --print-certs out/apk/iran-nav-v3.0.0-universal.apk | grep -E "DN|SHA-256" | tee -a out/checks/update-compat.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks
+          path: out/checks/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: out/apk/*.apk
+
+      # ---------------------------------------------------------------- انتشار
+      - name: Publish GitHub Release app-v3.0.0
+        if: github.event_name == 'push' || github.event.inputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp out/checks/glyph-check-regular.png out/apk/ 2>/dev/null || true
+          # انتشار دوباره روی سر شاخه: ریلیز و تگ قبلی app-v3.0.0 (اگر باشد) حذف و از نو ساخته می‌شود
+          gh release delete app-v3.0.0 --cleanup-tag -y -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          git push origin :refs/tags/app-v3.0.0 2>/dev/null || true
+          gh release create app-v3.0.0 out/apk/* --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+              --title "مسیریاب ایران v3.0.0 (MapLibre)" --notes-file docs/RELEASE_NOTES_V3.md

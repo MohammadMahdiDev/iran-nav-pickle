@@ -28,7 +28,8 @@ class MapAssets(private val context: Context) {
 
     val dataDir: File = File(context.filesDir, "mapdata")
     val mapsDir: File = File(dataDir, "maps")
-    val glyphsDir: File = File(dataDir, "glyphs")
+    // v3: پوشهٔ تازه تا گلیف‌های وارونهٔ v2 (و هر کش احتمالی با همان URL) هرگز دوباره خوانده نشوند
+    val glyphsDir: File = File(dataDir, "glyphs_v3")
     val spritesDir: File = File(dataDir, "sprites")
 
     val glyphsUrl: String get() = "file://" + File(glyphsDir, "{fontstack}/{range}.pbf").absolutePath
@@ -39,7 +40,8 @@ class MapAssets(private val context: Context) {
         val marker = File(dataDir, ".assets_v2")
         // دارایی‌های داخلی بین ۲٫۰٫۰ و ۲٫۰٫۱ تغییری نکرده‌اند؛ بابراین نسخهٔ نشانگر ثابت مانده
         // تا به‌روزرسانی برنامه کپی مجدد ۱۰ مگابایت MBTiles را روی ترد اصلی تحمیل نکند.
-        val wanted = "2.0.0"
+        // v3.0.0: گلیف‌پک اصلاح‌شده (بدون وارونگی Y) و MBTiles گسترده‌تر → کپی دوباره لازم است.
+        val wanted = "3.0.0"
         val fresh = marker.isFile && marker.readText().trim() == wanted &&
             File(mapsDir, "tehran-sample.mbtiles").isFile &&
             File(glyphsDir, "Vazirmatn-Regular/0-255.pbf").isFile &&
@@ -49,6 +51,8 @@ class MapAssets(private val context: Context) {
             dataDir.mkdirs()
             mapsDir.mkdirs()
             copyDir("maps", mapsDir)
+            File(dataDir, "glyphs").deleteRecursively() // گلیف‌های وارونهٔ v2
+            glyphsDir.deleteRecursively()
             copyDir("glyphs", glyphsDir)
             copyDir("sprites", spritesDir)
             marker.writeText(wanted)
