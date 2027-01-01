@@ -1,0 +1,567 @@
+{
+ "version": 2,
+ "format": "mbtiles-mvt",
+ "tag": "provinces-v2",
+ "generatedAt": "2027-01-01T01:13:29Z",
+ "source": "OpenStreetMap via Geofabrik (ODbL)",
+ "provinces": [
+  {
+   "id": "east-azarbaijan",
+   "nameFa": "آذربایجان شرقی",
+   "nameEn": "East Azerbaijan",
+   "bbox": {
+    "minLat": 36.735,
+    "minLon": 45.089,
+    "maxLat": 39.187,
+    "maxLon": 48.455
+   },
+   "fileName": "east-azarbaijan.mbtiles",
+   "sizeBytes": 36491264,
+   "sha256": "33a4121b4ab7294016599c84f3299470620f4d2a5cc783431285588f5ddb5abf",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/east-azarbaijan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 65056
+  },
+  {
+   "id": "west-azarbaijan",
+   "nameFa": "آذربایجان غربی",
+   "nameEn": "West Azerbaijan",
+   "bbox": {
+    "minLat": 35.977,
+    "minLon": 44.015,
+    "maxLat": 39.772,
+    "maxLon": 47.332
+   },
+   "fileName": "west-azarbaijan.mbtiles",
+   "sizeBytes": 42311680,
+   "sha256": "b0cd6be085181b4f35dfcbb370f700d73647dc562974d55e161fb235caa5b848",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/west-azarbaijan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 78186
+  },
+  {
+   "id": "ardabil",
+   "nameFa": "اردبیل",
+   "nameEn": "Ardabil",
+   "bbox": {
+    "minLat": 37.155,
+    "minLon": 46.566,
+    "maxLat": 39.707,
+    "maxLon": 48.883
+   },
+   "fileName": "ardabil.mbtiles",
+   "sizeBytes": 21471232,
+   "sha256": "a7c1f3eed9f6dc7b04c8297d23a6b69a6a5db9ee4d4bae19f428f7d7e08be5cb",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/ardabil.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 43314
+  },
+  {
+   "id": "isfahan",
+   "nameFa": "اصفهان",
+   "nameEn": "Isfahan",
+   "bbox": {
+    "minLat": 30.772,
+    "minLon": 49.453,
+    "maxLat": 34.542,
+    "maxLon": 55.386
+   },
+   "fileName": "isfahan.mbtiles",
+   "sizeBytes": 74461184,
+   "sha256": "d1c94eb9e1319700487172223a089f82ae5a1483f3d10c357d35cac2d551b74c",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/isfahan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 128040
+  },
+  {
+   "id": "alborz",
+   "nameFa": "البرز",
+   "nameEn": "Alborz",
+   "bbox": {
+    "minLat": 35.551,
+    "minLon": 50.23,
+    "maxLat": 36.339,
+    "maxLon": 51.357
+   },
+   "fileName": "alborz.mbtiles",
+   "sizeBytes": 17563648,
+   "sha256": "72bcee874ae311e3ae71b4d03adf0cd099a185c92700040aed1864065b477d2c",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/alborz.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 10069
+  },
+  {
+   "id": "ilam",
+   "nameFa": "ایلام",
+   "nameEn": "Ilam",
+   "bbox": {
+    "minLat": 32.103,
+    "minLon": 45.725,
+    "maxLat": 34.044,
+    "maxLon": 47.899
+   },
+   "fileName": "ilam.mbtiles",
+   "sizeBytes": 9596928,
+   "sha256": "1a0d8264ada4990ff4e2c21d5059b9afd2a12ea7e409c0bcf40922cefb273e8e",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/ilam.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 25867
+  },
+  {
+   "id": "bushehr",
+   "nameFa": "بوشهر",
+   "nameEn": "Bushehr",
+   "bbox": {
+    "minLat": 27.322,
+    "minLon": 50.051,
+    "maxLat": 30.25,
+    "maxLon": 52.971
+   },
+   "fileName": "bushehr.mbtiles",
+   "sizeBytes": 29356032,
+   "sha256": "3514874be466ed6973186907a1ca61fed1b2d8860b7e9d94fcfd59fcf1802bd0",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/bushehr.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 45806
+  },
+  {
+   "id": "tehran",
+   "nameFa": "تهران",
+   "nameEn": "Tehran",
+   "bbox": {
+    "minLat": 34.875,
+    "minLon": 50.785,
+    "maxLat": 36.116,
+    "maxLon": 53.079
+   },
+   "fileName": "tehran.mbtiles",
+   "sizeBytes": 38043648,
+   "sha256": "5c76b6594bb47d70ba07e83cff373dc2ade06366d59db6314bc01f58a8f90063",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/tehran.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 23621
+  },
+  {
+   "id": "south-khorasan",
+   "nameFa": "خراسان جنوبی",
+   "nameEn": "South Khorasan",
+   "bbox": {
+    "minLat": 30.392,
+    "minLon": 57.835,
+    "maxLat": 34.278,
+    "maxLon": 61.143
+   },
+   "fileName": "south-khorasan.mbtiles",
+   "sizeBytes": 13283328,
+   "sha256": "057c7dfe9ba56a1d89075e5797b7da9ec0032cbe4bcb0b938056aefa3c730715",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/south-khorasan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 41697
+  },
+  {
+   "id": "razavi-khorasan",
+   "nameFa": "خراسان رضوی",
+   "nameEn": "Razavi Khorasan",
+   "bbox": {
+    "minLat": 32.749,
+    "minLon": 56.21,
+    "maxLat": 37.901,
+    "maxLon": 61.29
+   },
+   "fileName": "razavi-khorasan.mbtiles",
+   "sizeBytes": 56868864,
+   "sha256": "c1052bf7d83e0281a3a07693fec154967ed3c343f396ac8480794296131f4ecc",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/razavi-khorasan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 124701
+  },
+  {
+   "id": "north-khorasan",
+   "nameFa": "خراسان شمالی",
+   "nameEn": "North Khorasan",
+   "bbox": {
+    "minLat": 36.622,
+    "minLon": 55.867,
+    "maxLat": 38.278,
+    "maxLon": 58.228
+   },
+   "fileName": "north-khorasan.mbtiles",
+   "sizeBytes": 9875456,
+   "sha256": "13392ee22d08e97b337963e56459557677c0ac1f842a17acdf47f1a938018fde",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/north-khorasan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 22161
+  },
+  {
+   "id": "khuzestan",
+   "nameFa": "خوزستان",
+   "nameEn": "Khuzestan",
+   "bbox": {
+    "minLat": 29.957,
+    "minLon": 47.58,
+    "maxLat": 33.045,
+    "maxLon": 50.43
+   },
+   "fileName": "khuzestan.mbtiles",
+   "sizeBytes": 32907264,
+   "sha256": "84e9be354d2b9967ce5a7314740e0e8d28c002821fb41104eb52678dc0f28825",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/khuzestan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 61950
+  },
+  {
+   "id": "zanjan",
+   "nameFa": "زنجان",
+   "nameEn": "Zanjan",
+   "bbox": {
+    "minLat": 35.556,
+    "minLon": 47.188,
+    "maxLat": 37.231,
+    "maxLon": 49.404
+   },
+   "fileName": "zanjan.mbtiles",
+   "sizeBytes": 12615680,
+   "sha256": "f5d147b6ef72c90d8eaccc6ef1fe4567d8743993d6188a375e961795cc0097ca",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/zanjan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 29198
+  },
+  {
+   "id": "semnan",
+   "nameFa": "سمنان",
+   "nameEn": "Semnan",
+   "bbox": {
+    "minLat": 34.325,
+    "minLon": 51.789,
+    "maxLat": 37.354,
+    "maxLon": 57.087
+   },
+   "fileName": "semnan.mbtiles",
+   "sizeBytes": 42582016,
+   "sha256": "cdcaaa7d15a961881f27155bba1c528bbe5a05b73604a9fd8f5cc7a8d35d1ef2",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/semnan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 77410
+  },
+  {
+   "id": "sistan-baluchestan",
+   "nameFa": "سیستان و بلوچستان",
+   "nameEn": "Sistan and Baluchestan",
+   "bbox": {
+    "minLat": 25.059,
+    "minLon": 58.775,
+    "maxLat": 31.449,
+    "maxLon": 63.32
+   },
+   "fileName": "sistan-baluchestan.mbtiles",
+   "sizeBytes": 32702464,
+   "sha256": "da793adf856fbb46434b1cffe9593407ef6d69742467a5e55f4022ae3baa29fa",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/sistan-baluchestan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 91917
+  },
+  {
+   "id": "fars",
+   "nameFa": "فارس",
+   "nameEn": "Fars",
+   "bbox": {
+    "minLat": 27.139,
+    "minLon": 50.601,
+    "maxLat": 31.713,
+    "maxLon": 55.557
+   },
+   "fileName": "fars.mbtiles",
+   "sizeBytes": 68399104,
+   "sha256": "1f0755521876e1e4d71f51a68df89fdd3d020f366fff820c90573bbb343280b8",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/fars.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 143339
+  },
+  {
+   "id": "qazvin",
+   "nameFa": "قزوین",
+   "nameEn": "Qazvin",
+   "bbox": {
+    "minLat": 35.438,
+    "minLon": 48.598,
+    "maxLat": 36.813,
+    "maxLon": 50.801
+   },
+   "fileName": "qazvin.mbtiles",
+   "sizeBytes": 16322560,
+   "sha256": "5679bd1bb1f9ed2404973415e91cb9ddcb43bcf0de108cd447d9fe7d45b878d2",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/qazvin.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 26460
+  },
+  {
+   "id": "qom",
+   "nameFa": "قم",
+   "nameEn": "Qom",
+   "bbox": {
+    "minLat": 34.106,
+    "minLon": 50.06,
+    "maxLat": 35.218,
+    "maxLon": 51.896
+   },
+   "fileName": "qom.mbtiles",
+   "sizeBytes": 9662464,
+   "sha256": "55c951b4cc4b831543705ad78d493be571ebfd0ea21b5d07a1bf499e42c63be0",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/qom.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 13698
+  },
+  {
+   "id": "lorestan",
+   "nameFa": "لرستان",
+   "nameEn": "Lorestan",
+   "bbox": {
+    "minLat": 32.601,
+    "minLon": 46.827,
+    "maxLat": 34.357,
+    "maxLon": 50.002
+   },
+   "fileName": "lorestan.mbtiles",
+   "sizeBytes": 27975680,
+   "sha256": "a7c0103c819f3d09b4a521ab43dcbe025534528b94a14080c07480c2ab61d09f",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/lorestan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 52755
+  },
+  {
+   "id": "mazandaran",
+   "nameFa": "مازندران",
+   "nameEn": "Mazandaran",
+   "bbox": {
+    "minLat": 35.767,
+    "minLon": 50.305,
+    "maxLat": 36.989,
+    "maxLon": 54.12
+   },
+   "fileName": "mazandaran.mbtiles",
+   "sizeBytes": 40050688,
+   "sha256": "19202fce54992e9953589cbe5a681214f4c46d6ea5b46101927dfa871ba7a369",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/mazandaran.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 38325
+  },
+  {
+   "id": "markazi",
+   "nameFa": "مرکزی",
+   "nameEn": "Markazi",
+   "bbox": {
+    "minLat": 33.499,
+    "minLon": 48.895,
+    "maxLat": 35.677,
+    "maxLon": 51.033
+   },
+   "fileName": "markazi.mbtiles",
+   "sizeBytes": 25632768,
+   "sha256": "bc417b26223e7c3f6931086c7f9104849b54d010c8a5a0e2eda7c4535a02a0c5",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/markazi.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 38394
+  },
+  {
+   "id": "hormozgan",
+   "nameFa": "هرمزگان",
+   "nameEn": "Hormozgan",
+   "bbox": {
+    "minLat": 25.394,
+    "minLon": 52.679,
+    "maxLat": 28.951,
+    "maxLon": 59.276
+   },
+   "fileName": "hormozgan.mbtiles",
+   "sizeBytes": 38744064,
+   "sha256": "0ca7f336e1ea222342650f411c76a1ebc995d5b1dde6c4ba2cdc7edc2e1f8350",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/hormozgan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 86670
+  },
+  {
+   "id": "hamadan",
+   "nameFa": "همدان",
+   "nameEn": "Hamadan",
+   "bbox": {
+    "minLat": 33.989,
+    "minLon": 47.581,
+    "maxLat": 35.756,
+    "maxLon": 49.567
+   },
+   "fileName": "hamadan.mbtiles",
+   "sizeBytes": 15532032,
+   "sha256": "9312da2dced95b563e8ebe1ffbbfe1ffa8008f93619b1ad30eac86e8186050d3",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/hamadan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 27375
+  },
+  {
+   "id": "chaharmahal-bakhtiari",
+   "nameFa": "چهارمحال و بختیاری",
+   "nameEn": "Chaharmahal and Bakhtiari",
+   "bbox": {
+    "minLat": 31.094,
+    "minLon": 49.736,
+    "maxLat": 32.655,
+    "maxLon": 51.324
+   },
+   "fileName": "chaharmahal-bakhtiari.mbtiles",
+   "sizeBytes": 10010624,
+   "sha256": "77ae29620b0d3951cbcd0e5b46ba2cfb8ed9d81226bd831d9971cc847a15169c",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/chaharmahal-bakhtiari.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 20660
+  },
+  {
+   "id": "kordestan",
+   "nameFa": "کردستان",
+   "nameEn": "Kurdistan",
+   "bbox": {
+    "minLat": 34.739,
+    "minLon": 45.501,
+    "maxLat": 36.508,
+    "maxLon": 48.226
+   },
+   "fileName": "kordestan.mbtiles",
+   "sizeBytes": 17559552,
+   "sha256": "530e845859a980466cddd3a81bc218c1c9a78f09c8fbd101f5e31328aa6d3fbf",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/kordestan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 35646
+  },
+  {
+   "id": "kerman",
+   "nameFa": "کرمان",
+   "nameEn": "Kerman",
+   "bbox": {
+    "minLat": 26.01,
+    "minLon": 54.398,
+    "maxLat": 32.049,
+    "maxLon": 59.515
+   },
+   "fileName": "kerman.mbtiles",
+   "sizeBytes": 49991680,
+   "sha256": "597f753a3503010b195f89bc6c15bdc2a14f346a19415d40dc0764cacab21c8e",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/kerman.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 114773
+  },
+  {
+   "id": "kermanshah",
+   "nameFa": "کرمانشاه",
+   "nameEn": "Kermanshah",
+   "bbox": {
+    "minLat": 33.633,
+    "minLon": 45.38,
+    "maxLat": 35.285,
+    "maxLon": 47.999
+   },
+   "fileName": "kermanshah.mbtiles",
+   "sizeBytes": 18530304,
+   "sha256": "efade0500b7739f4a8e7ce33bbaf173d19ab06b2aa01237841e86c2b902121c4",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/kermanshah.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 36125
+  },
+  {
+   "id": "kohgiluyeh-boyer-ahmad",
+   "nameFa": "کهگیلویه و بویراحمد",
+   "nameEn": "Kohgiluyeh and Boyer-Ahmad",
+   "bbox": {
+    "minLat": 30.145,
+    "minLon": 49.918,
+    "maxLat": 31.488,
+    "maxLon": 51.671
+   },
+   "fileName": "kohgiluyeh-boyer-ahmad.mbtiles",
+   "sizeBytes": 11296768,
+   "sha256": "96f96cd8062cdebfd151df75da57ad9607b3c7f7096822f77abfe28cb4ad6ee3",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/kohgiluyeh-boyer-ahmad.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 23644
+  },
+  {
+   "id": "golestan",
+   "nameFa": "گلستان",
+   "nameEn": "Golestan",
+   "bbox": {
+    "minLat": 36.477,
+    "minLon": 53.705,
+    "maxLat": 38.119,
+    "maxLon": 56.303
+   },
+   "fileName": "golestan.mbtiles",
+   "sizeBytes": 12251136,
+   "sha256": "1f17d9a34390f5e28712aa4fba59938f02289c82a4e13921c7844fadc95e27de",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/golestan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 25034
+  },
+  {
+   "id": "gilan",
+   "nameFa": "گیلان",
+   "nameEn": "Gilan",
+   "bbox": {
+    "minLat": 36.562,
+    "minLon": 48.456,
+    "maxLat": 38.445,
+    "maxLon": 50.576
+   },
+   "fileName": "gilan.mbtiles",
+   "sizeBytes": 21934080,
+   "sha256": "1cbfe50f2dddfbc5a0f9ea3d78170ae26d935b3bed0edb540caa97c96d484277",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/gilan.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 22973
+  },
+  {
+   "id": "yazd",
+   "nameFa": "یزد",
+   "nameEn": "Yazd",
+   "bbox": {
+    "minLat": 29.793,
+    "minLon": 52.824,
+    "maxLat": 35.201,
+    "maxLon": 58.224
+   },
+   "fileName": "yazd.mbtiles",
+   "sizeBytes": 40472576,
+   "sha256": "2428574007be0102441255cc08d80c29a2e8a75962b1e8f1782e35b7802fa025",
+   "url": "https://github.com/MohammadMahdiDev/iran-nav-pickle/releases/download/provinces-v2/yazd.mbtiles",
+   "minzoom": 8,
+   "maxzoom": 15,
+   "tiles": 111986
+  }
+ ]
+}

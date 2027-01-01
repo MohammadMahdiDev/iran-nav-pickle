@@ -145,6 +145,8 @@ jobs:
             $BT/apksigner verify --verbose --print-certs "$f" > .sig.txt
             grep -E "Verified using v2|Verified using v3 |certificate (DN|SHA-256)" .sig.txt | tee -a out/checks/signing.txt
             grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" .sig.txt
+            # همان کلید انتشار v3.0.0 (به‌روزرسانی روی نسخهٔ نصب‌شده)
+            grep -q "1a6599f78653f30d6ee742b6460c3e631f8b68a649d7526afc713abead4b7d8a" .sig.txt
             $BT/aapt2 dump badging "$f" > .badging.txt
             grep -E "^package:|SdkVersion|^native-code" .badging.txt | tee -a out/checks/badging.txt
             grep -q "minSdkVersion:'27'" .badging.txt
@@ -191,12 +193,16 @@ jobs:
         run: |
           set -euo pipefail
           TAG="app-v$VER"
-          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if [ "$FORCE" != "true" ]; then echo "release $TAG exists — skip"; exit 0; fi
-            gh release delete "$TAG" --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
-          fi
           NOTES=docs/RELEASE_NOTES_V$VER.md; [ -f "$NOTES" ] || NOTES=docs/RELEASE_NOTES_V3.md
           cp out/checks/glyph-check-regular.png out/apk/ 2>/dev/null || true
           cp out/checks/speedometer-digits.png out/apk/ 2>/dev/null || true
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # ریلیزی که دستی (با PAT) ساخته شده و هنوز APK ندارد → فقط بارگذاری دارایی‌ها
+            if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -q '\.apk$'; then
+              gh release upload "$TAG" out/apk/* --clobber -R "$GITHUB_REPOSITORY"; exit 0
+            fi
+            if [ "$FORCE" != "true" ]; then echo "release $TAG exists — skip"; exit 0; fi
+            gh release delete "$TAG" --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
+          fi
           gh release create "$TAG" out/apk/* --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
               --title "مسیریاب ایران v$VER (MapLibre)" --notes-file "$NOTES"
