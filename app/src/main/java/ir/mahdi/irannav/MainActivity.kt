@@ -368,7 +368,8 @@ class MainActivity : Activity() {
             headingDeg = loc.bearing.toDouble()
         } else if (prev != null) {
             val d = Geo.distanceMeters(prev.latitude, prev.longitude, loc.latitude, loc.longitude)
-            if (d > 4.0) headingDeg = Geo.bearingDegrees(prev.latitude, prev.longitude, loc.latitude, loc.longitude)
+            // v3.5: در توقف/سرعت کم جهت با نویز GPS نچرخد
+            if (d > 4.0 && rawSpeed > 8.0) headingDeg = Geo.bearingDegrees(prev.latitude, prev.longitude, loc.latitude, loc.longitude)
         }
         lastLocation = loc
         hasFix = true
@@ -946,7 +947,7 @@ class MainActivity : Activity() {
         followUser()
     }
 
-    private fun endNavigation() {
+    private fun endNavigation(stopVoice: Boolean = true) {
         navActive = false
         plan = null; tracker = null; plans = emptyList()
         navDest = null; navOrigin = null
@@ -956,7 +957,7 @@ class MainActivity : Activity() {
         navBanner?.let { overlay.removeView(it) }
         navBanner = null
         topBar.visibility = View.VISIBLE
-        tts?.stop()
+        if (stopVoice) tts?.stop()
         if (pinned != null) clearPlace()
         followSuspended = false
     }
@@ -999,15 +1000,18 @@ class MainActivity : Activity() {
 
     private fun onNavLocation(loc: Location) {
         val t = tracker ?: return
-        val u = t.onLocation(loc.latitude, loc.longitude)
+        // v3.5: موقعیت شبکه‌ای/نادقیق (>۸۰m) برای راهنمایی و بازمسیریابی به کار نمی‌رود
+        val acc = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 20.0
+        if (acc > 80.0) return
+        val u = t.onLocation(loc.latitude, loc.longitude, acc)
         updateNavBanner(u)
-        u.speak?.let { speak(it) }
         if (u.arrived) {
             speak("به مقصد رسیدید")
             toast("به مقصد رسیدید")
-            endNavigation()
+            endNavigation(stopVoice = false)
             return
         }
+        u.speak?.let { speak(it) }
         val now = SystemClock.elapsedRealtime()
         if (u.offRoute && now - lastRerouteMs > 8000) {
             lastRerouteMs = now

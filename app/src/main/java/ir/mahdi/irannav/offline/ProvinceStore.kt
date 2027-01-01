@@ -109,7 +109,7 @@ object ProvinceStore {
         installedVersion++
     }
 
-    fun storageUsedBytes(): Long = dir.listFiles()?.filter { it.name.endsWith(".mbtiles") || it.name.endsWith(".part") }
+    fun storageUsedBytes(): Long = dir.listFiles()?.filter { it.name.endsWith(".mbtiles") || it.name.endsWith(".part") || it.name.endsWith(".graph") || it.name.endsWith(".search.sqlite") }
         ?.sumOf { it.length() } ?: 0L
 
     fun freeBytes(): Long = dir.usableSpace

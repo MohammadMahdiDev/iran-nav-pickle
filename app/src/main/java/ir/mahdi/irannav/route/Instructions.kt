@@ -86,7 +86,12 @@ object Instructions {
             val turn = turnAngle(endBearing(cur.pts), startBearing(next.pts))
             val m = classify(turn)
             val curName = nameOf(cur.nameIdx); val nextName = nameOf(next.nameIdx)
-            val nameChanged = nextName.isNotEmpty() && nextName != curName
+            // v3.5: پل/تونل کوتاه با نام جدا (مثل «پل کالج») وقتی بعدش همان خیابان ادامه دارد دستور نمی‌سازد
+            var j = k + 1; var runLen = 0.0
+            while (j < pieces.size && pieces[j].nameIdx == next.nameIdx) { runLen += pieces[j].lengthM; j++ }
+            val after = pieces.getOrNull(j)?.let { nameOf(it.nameIdx) } ?: ""
+            val shortDetour = runLen < 600 && (after == curName || (curName.isNotEmpty() && nextName.startsWith("پل ")))
+            val nameChanged = nextName.isNotEmpty() && nextName != curName && !shortDetour
             val emit = when (m) {
                 Maneuver.STRAIGHT -> nameChanged && next.lengthM > 60
                 Maneuver.SLIGHT_LEFT, Maneuver.SLIGHT_RIGHT -> nameChanged

@@ -48,20 +48,22 @@ class RouteTracker(
         return bestD to bestAlong
     }
 
-    fun onLocation(lat: Double, lon: Double): Update {
+    /** [accuracyM] دقت GPS؛ آستانهٔ خروج = max(offRouteM, 1.5 × دقت) تا در تونل/برج‌ها بازمسیریابی کاذب نشود. */
+    fun onLocation(lat: Double, lon: Double, accuracyM: Double = 0.0): Update {
+        val limit = maxOf(offRouteM, accuracyM * 1.5)
         if (m < 2) return Update(steps.size - 1, 0.0, 0.0, false, true, null)
         // پنجرهٔ جلو‌رو از آخرین نقطه (سریع)، وگرنه کل خط
         var (d, along) = project(lat, lon, maxOf(0, lastIdx - 2), minOf(m - 1, lastIdx + 60))
-        if (d > offRouteM) {
+        if (d > limit) {
             val (d2, a2) = project(lat, lon, 0, m - 1)
             d = d2; along = a2
         }
         offDistanceM = d
         alongM = along
-        offCount = if (d > offRouteM) offCount + 1 else 0
+        offCount = if (d > limit) offCount + 1 else 0
         val off = offCount >= offRouteFixes
         val remaining = (totalM - along).coerceAtLeast(0.0)
-        val arrived = remaining < 25.0 && d < offRouteM
+        val arrived = remaining < 25.0 && d < limit
         var next = steps.indexOfFirst { it.atM > along + 3.0 && it.maneuver != Maneuver.DEPART }
         if (next < 0) next = steps.size - 1
         val toNext = (steps[next].atM - along).coerceAtLeast(0.0)
@@ -78,7 +80,7 @@ class RouteTracker(
                 spokenStage[next] = stage
                 val s = steps[next]
                 speak = when {
-                    s.maneuver == Maneuver.ARRIVE && stage == 3 -> s.text
+                    s.maneuver == Maneuver.ARRIVE && stage == 3 -> null   // «رسیدید» را MainActivity یک بار می‌گوید
                     stage == 3 -> "اکنون " + s.text
                     else -> Instructions.spokenDistance(toNext) + " دیگر، " + s.text
                 }

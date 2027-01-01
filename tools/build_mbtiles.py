@@ -43,11 +43,15 @@ from shapely.ops import transform as shp_transform
 def parse_num(v):
     if v is None:
         return None
-    s = str(v).strip().lower().replace("m", "").replace("متر", "").replace(",", ".").strip()
-    try:
-        return float(s.split(";")[0].strip())
-    except Exception:
+    # v3.5: «50 km/h»، «60 mph»، «12 m»، «۱۲ متر» (قبلاً m حذف و km/h به None می‌رسید)
+    import re
+    s = str(v).strip().lower().split(";")[0].replace(",", ".")
+    s = s.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
+    m = re.match(r"\s*([0-9]+(?:\.[0-9]+)?)", s)
+    if not m:
         return None
+    x = float(m.group(1))
+    return x * 1.609 if "mph" in s else x
 
 
 def parse_len(v):
