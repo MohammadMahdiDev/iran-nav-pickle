@@ -3,6 +3,10 @@ name: Build offline province MBTiles (31 provinces, matrix)
 # کاشی‌های برداری MVT در MBTiles برای هر ۳۱ استان با همان اسکیما/لایه‌های نقشهٔ تهران (tools/build_mbtiles.py)
 # ساخت موازی با matrix، PBF ژئوفابریک یک‌بار دانلود و cache می‌شود، خروجی در ریلیز provinces-v2 + manifest.
 on:
+  # workflow_dispatch برای فایل‌هایی که روی شاخهٔ پیش‌فرض نیستند ثبت نمی‌شود؛ پس push روی همین فایل هم اجرا را آغاز می‌کند (با مقادیر پیش‌فرض)
+  push:
+    branches: [v3-maplibre]
+    paths: [".github/workflows/build-provinces-mbtiles.yml"]
   workflow_dispatch:
     inputs:
       province:
@@ -49,7 +53,7 @@ jobs:
       - run: ls -lh iran-latest.osm.pbf
       - id: ids
         env:
-          PROV: ${{ github.event.inputs.province }}
+          PROV: ${{ github.event.inputs.province || 'all' }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
@@ -88,8 +92,8 @@ jobs:
       - name: Build ${{ matrix.id }}.mbtiles
         env:
           PID: ${{ matrix.id }}
-          MINZ: ${{ github.event.inputs.minzoom }}
-          MAXZ: ${{ github.event.inputs.maxzoom }}
+          MINZ: ${{ github.event.inputs.minzoom || '8' }}
+          MAXZ: ${{ github.event.inputs.maxzoom || '15' }}
         run: |
           set -euo pipefail
           mkdir -p out
@@ -137,7 +141,7 @@ jobs:
           merge-multiple: true
       - name: Write manifest
         env:
-          TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ github.event.inputs.tag || 'provinces-v2' }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, glob, datetime
@@ -171,10 +175,10 @@ jobs:
           name: provinces-manifest
           path: out/provinces-manifest.json
       - name: Publish release
-        if: ${{ github.event.inputs.publish_release == 'true' }}
+        if: ${{ github.event_name == 'push' || github.event.inputs.publish_release == 'true' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ github.event.inputs.tag || 'provinces-v2' }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --target "$GITHUB_SHA" --title "نقشه‌های برداری آفلاین ۳۱ استان (MBTiles)" \
