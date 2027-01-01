@@ -378,6 +378,7 @@ class MainActivity : Activity() {
             gauge.hasFix = true
             pushUserLocation()
             if (navActive) onNavLocation(loc)
+            autoDrivingCheck()
             if (drivingMode) followUser()
             updateStreetAndAlerts()
         }
@@ -388,8 +389,11 @@ class MainActivity : Activity() {
         val loc = lastLocation ?: return
         if (!styleLoaded) return
         // v3.3: پس از انتخاب نتیجهٔ جستجو یا پیش‌نمایش مسیر، دوربین دنبال کاربر برنمی‌گردد تا «موقعیت من» زده شود
-        if (followSuspended) return
         val now = SystemClock.elapsedRealtime()
+        // v3.4.2: حین راهنمایی، توقف دنبال‌کردن (جستجو/نمایش کل مسیر) فقط ۱۲ ثانیه است و دوربین خودش برمی‌گردد
+        if (followSuspended) {
+            if (navActive && now - followSuspendedAt > 12_000) followSuspended = false else return
+        }
         if (now - lastFollowMs < 500) return
         lastFollowMs = now
         val zoom = m.cameraPosition.zoom.coerceIn(15.4, 18.5)
@@ -406,6 +410,7 @@ class MainActivity : Activity() {
 
     private fun toggleDriving() {
         drivingMode = !drivingMode
+        if (!drivingMode) manual2dAt = SystemClock.elapsedRealtime()
         if (!landscape) prefs.edit().putBoolean("driving_mode_port", drivingMode).apply()
         applyDrivingUi()
         val m = map ?: return
@@ -640,7 +645,7 @@ class MainActivity : Activity() {
 
     private fun showPlace(h: PlaceHit) {
         pinned = h
-        followSuspended = true
+        followSuspended = true; followSuspendedAt = SystemClock.elapsedRealtime()
         pushPin()
         if (drivingMode && !landscapeNow()) toggleDriving()
         map?.animateCamera(CameraUpdateFactory.newCameraPosition(
@@ -825,7 +830,7 @@ class MainActivity : Activity() {
         var k = 0
         while (k < pts.size) { b.include(LatLng(pts[k], pts[k + 1])); k += 2 }
         val bounds = runCatching { b.build() }.getOrNull() ?: return
-        followSuspended = true
+        followSuspended = true; followSuspendedAt = SystemClock.elapsedRealtime()
         val pad = dp(if (landscapeNow()) 60 else 70)
         runCatching {
             m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, topInset + dp(90), pad,
@@ -1042,6 +1047,21 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- دکمهٔ موقعیت من (v3.3)
 
     private var followSuspended = false
+    private var followSuspendedAt = 0L
+    private var movingFixes = 0
+    private var manual2dAt = -1_000_000L
+
+    /** v3.4.2: با حرکت خودرو (بیش از ۱۵ km/h در ۳ fix پیاپی) نما خودکار سه‌بعدی و دنبال‌کننده می‌شود،
+     *  مگر کاربر در ۲ دقیقهٔ اخیر خودش نمای دوبعدی را انتخاب کرده باشد. تنظیم «سه‌بعدی خودکار» (auto_3d). */
+    private fun autoDrivingCheck() {
+        movingFixes = if (speedKmh > 15.0) movingFixes + 1 else 0
+        if (drivingMode || movingFixes < 3 || !prefs.getBoolean("auto_3d", true)) return
+        if (SystemClock.elapsedRealtime() - manual2dAt < 120_000) return
+        if (followSuspended && !navActive) return
+        drivingMode = true
+        applyDrivingUi()
+        lastFollowMs = 0L
+    }
     private lateinit var myLocButton: FrameLayout
 
     /** نمای دوبعدی از بالا روی موقعیت فعلی؛ در افقی (همیشه رانندگی) دنبال‌کردن دوباره روشن می‌شود. */
@@ -1053,6 +1073,7 @@ class MainActivity : Activity() {
         if (landscapeNow() || navActive) { lastFollowMs = 0L; followUser(); return }
         if (drivingMode) {
             drivingMode = false
+            manual2dAt = SystemClock.elapsedRealtime()
             prefs.edit().putBoolean("driving_mode_port", false).apply()
             applyDrivingUi()
         }

@@ -55,6 +55,9 @@
 30. `search/SearchHistory` (۱۵ مورد، تازه‌ترین اول، بی‌تکرار؛ prefs `search_history`) + `SearchPanel` با کادر خالی تاریخچه را نشان می‌دهد؛ نگه‌داشتن سطر وضعیت = پاک کردن. تست `SearchHistoryTest`.
 31. نقشه: لایهٔ جدید `housenumber` در `build_mbtiles.py` (addr:housenumber ساختمان‌ها و نقطه‌ها، z16) و استایل از z17؛ poi-icon از 14.5 و poi-label از 15.5. گردش‌کار استان‌ها اکنون با تغییر `tools/build_mbtiles.py` هم اجرا می‌شود.
 
+## v3.4.2
+33. سه‌بعدی خودکار با حرکت: `autoDrivingCheck()` در MainActivity (سرعت >۱۵ km/h در ۳ fix پیاپی → drivingMode، مگر کاربر در ۲ دقیقهٔ اخیر دوبعدی را انتخاب کرده؛ pref `auto_3d` پیش‌فرض true، هنوز UI ندارد). حین راهنمایی `followSuspended` پس از ۱۲ ثانیه خودکار برداشته می‌شود (`followSuspendedAt`).
+
 ## v3.4.1 (بخشی از دور ۱ بررسی‌ها)
 32. دو بررسی تخصصی (Hark و Pickle) انجام شد؛ فهرست کامل در پرامپت دور ۱ (v3.5.0) به مالک داده شد. انجام‌شده اینجا: فیلتر دقت (>۸۰m نادیده) و آستانهٔ خروج max(40, 1.5×accuracy) در `RouteTracker.onLocation(lat, lon, accuracyM)`؛ «رسیدید» یک بار و `endNavigation(stopVoice=false)`؛ قفل جهت زیر ۸km/h؛ حذف دستور نام پل کوتاه (`Instructions.build`، runLen<600)؛ `parse_num` در build_mbtiles با regex (km/h، mph، ارقام فارسی)؛ `storageUsedBytes` شامل graph/search.
 - **مانده از دور ۱ (v3.5.0):** سرویس پیش‌زمینهٔ راهنمایی، حفظ مسیر با چرخش (`recreate` در MainActivity.onConfigurationChanged)، ممنوعیت چرخش در گراف (قالب IRNG v2)، چسباندن با جهت، AudioFocus و صف صدا، خانه/محل کار، B1 (کوئری نام خیابان/محدودیت/دوربین روی لایه‌های `@<id>` استان‌ها)، B5 (گیر کارت «در حال مسیریابی» با تغییر مقصد)، B8 (وضعیت verifying و شکست بی‌صدای دانلود extras)، B18/B19 (انفجار لایه‌ها و mmap همهٔ گراف‌ها؛ فقط گراف‌های حاوی نقطه را باز کن و با bbox manifest انتخاب کن)، کپی دارایی گراف روی ترد اصلی.
