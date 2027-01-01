@@ -15,7 +15,10 @@ data class VoicePlan(val clips: List<String>, val tail: String? = null)
  * با ترتیب واژه‌های `voice/fa/fa_tts.js` و جایگزین Piper برای عبارت‌هایی که OsmAnd ندارد؛ [PIPER] = صدای مصنوعی
  * Piper fa_IR-amir (CC0؛ همان شناسه‌های v3.5.0).
  */
-enum class VoiceKind { HUMAN, PIPER }
+enum class VoiceKind { FEMALE, HUMAN, PIPER }
+
+/** v3.6.0: پیشوند کلیپ‌های صدای زنانهٔ رسمی (`voice/source/female-v2/<id>.mp3` → `fem_<id>.ogg`) */
+const val FEMALE_PREFIX = "fem_"
 
 /**
  * تبدیل خالص [SpeechCue] به دنبالهٔ کلیپ (بدون Android؛ تست JVM در VoiceSequencerTest).
@@ -66,8 +69,13 @@ object VoiceSequencer {
     }
 
     /** نام خیابان فقط وقتی [streetTts] (TTS فارسی روی دستگاه) باشد و فقط برای پیچ/میدان. */
-    fun plan(cue: SpeechCue, streetTts: Boolean = false, voice: VoiceKind = VoiceKind.HUMAN): VoicePlan {
-        val base = if (voice == VoiceKind.HUMAN) humanPlan(cue) else piperPlan(cue)
+    fun plan(cue: SpeechCue, streetTts: Boolean = false, voice: VoiceKind = VoiceKind.FEMALE): VoicePlan {
+        val base = when (voice) {
+            // صدای زنانه همهٔ ۵۵ جملهٔ phrases.tsv را دارد: همان ترتیب Piper (فاصله + مانور) با پیشوند fem_
+            VoiceKind.FEMALE -> piperPlan(cue).map { FEMALE_PREFIX + it }
+            VoiceKind.HUMAN -> humanPlan(cue)
+            VoiceKind.PIPER -> piperPlan(cue)
+        }
         val mv = cue.maneuver ?: Maneuver.STRAIGHT
         val tail = if (cue.kind == CueKind.MANEUVER && streetTts && cue.street.isNotEmpty() && mv != Maneuver.ARRIVE && mv != Maneuver.DEPART) {
             if (mv == Maneuver.ROUNDABOUT) "به سمت ${cue.street}"

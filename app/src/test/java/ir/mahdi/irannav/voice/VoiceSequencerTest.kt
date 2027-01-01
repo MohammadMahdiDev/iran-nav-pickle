@@ -56,7 +56,7 @@ class VoiceSequencerTest {
     }
 
     // ---------------------------------------------------------------- v3.6.0: صدای انسانی OsmAnd (ترتیب fa_tts.js)
-    private fun h(c: SpeechCue) = VoiceSequencer.plan(c).clips
+    private fun h(c: SpeechCue) = VoiceSequencer.plan(c, voice = VoiceKind.HUMAN).clips
 
     @Test fun humanTurnsFollowOsmandWordOrder() {
         assertEquals(listOf("osm_after", "osm_200", "osm_meters", "osm_left"), h(SpeechCue.maneuver(step(Maneuver.LEFT), 205.0)))
@@ -109,9 +109,31 @@ class VoiceSequencerTest {
         assertEquals(VoiceQueue.Decision.PLAY, q.offer(SpeechCue.rerouted()))
     }
 
+    // ------------------------------------------------------------ v3.6.0: سخنگوی زن (پیش‌فرض)
+    @Test fun femaleIsDefaultAndFollowsPhraseOrder() {
+        val cue = SpeechCue.maneuver(step(Maneuver.LEFT, "خیابان آزادی"), 205.0)
+        assertEquals(listOf("fem_dist_200m", "fem_turn_left"), VoiceSequencer.plan(cue).clips)
+        assertEquals("و وارد خیابان آزادی شوید", VoiceSequencer.plan(cue, streetTts = true).tail)
+        val rb = SpeechCue.maneuver(step(Maneuver.ROUNDABOUT, exit = 3), 1400.0)
+        assertEquals(listOf("fem_dist_1_5km", "fem_roundabout_exit_3"), VoiceSequencer.plan(rb, voice = VoiceKind.FEMALE).clips)
+        assertEquals(listOf("fem_now", "fem_slight_left"), VoiceSequencer.plan(SpeechCue.maneuver(step(Maneuver.SLIGHT_LEFT), 10.0)).clips)
+    }
+
+    @Test fun femaleAlerts() {
+        assertEquals(listOf("fem_alert_arrived", "fem_dest_right"), VoiceSequencer.plan(SpeechCue.arrived(1)).clips)
+        assertEquals(listOf("fem_alert_camera", "fem_limit_60"), VoiceSequencer.plan(SpeechCue.camera(60)).clips)
+        assertEquals(listOf("fem_alert_overspeed", "fem_limit_80"), VoiceSequencer.plan(SpeechCue.overspeed(80)).clips)
+        assertEquals(listOf("fem_alert_rerouted"), VoiceSequencer.plan(SpeechCue.rerouted()).clips)
+        assertEquals(listOf("fem_alert_nav_started"), VoiceSequencer.plan(SpeechCue.navStarted()).clips)
+    }
+
+    @Test fun femaleUsesOnlyFemaleClips() {
+        for (id in allUsedIds(VoiceKind.FEMALE)) assertTrue(id, id.startsWith(FEMALE_PREFIX))
+    }
+
     /** همهٔ کلیپ‌هایی که Sequencer می‌تواند بخواهد */
     private fun allUsedIds(kind: VoiceKind? = null): Set<String> {
-        if (kind == null) return allUsedIds(VoiceKind.HUMAN) + allUsedIds(VoiceKind.PIPER)
+        if (kind == null) return allUsedIds(VoiceKind.FEMALE) + allUsedIds(VoiceKind.HUMAN) + allUsedIds(VoiceKind.PIPER)
         val ids = HashSet<String>()
         val dists = listOf<Double?>(null, 10.0, 50.0, 90.0, 150.0, 250.0, 350.0, 450.0, 550.0, 650.0, 700.0, 850.0, 950.0, 1100.0,
             1300.0, 1600.0) + (2..12).map { it * 1000.0 }
@@ -133,7 +155,9 @@ class VoiceSequencerTest {
         val used = allUsedIds()
         val tsv = find("../voice/phrases.tsv", "voice/phrases.tsv") ?: error("phrases.tsv not found")
         val osm = find("../voice/osmand.tsv", "voice/osmand.tsv") ?: error("osmand.tsv not found")
-        val phraseIds = (tsv.readLines() + osm.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }.toSet()
+        val piperIds = tsv.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }
+        val phraseIds = (osm.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') } +
+            piperIds + piperIds.map { FEMALE_PREFIX + it }).toSet()
         val missing = used - phraseIds
         assertTrue("missing in phrases.tsv/osmand.tsv: $missing", missing.isEmpty())
         val man = find("src/main/assets/voice/manifest.json", "app/src/main/assets/voice/manifest.json")

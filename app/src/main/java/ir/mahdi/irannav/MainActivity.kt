@@ -766,7 +766,11 @@ class MainActivity : Activity() {
     private var lastOverspeedMs = 0L
     private var overspeedFixes = 0
 
-    private fun voiceMode(): String = prefs.getString("voice_mode", VoicePrompter.MODE_CLIPS) ?: VoicePrompter.MODE_CLIPS
+    private fun voiceMode(): String {
+        val m = prefs.getString("voice_mode", VoicePrompter.MODE_CLIPS) ?: VoicePrompter.MODE_CLIPS
+        // v3.6.0: «مصنوعی» (Piper) از تنظیمات حذف شد؛ انتخاب قدیمی به سخنگوی مرد می‌رود (Piper جایگزین می‌ماند)
+        return if (m == VoicePrompter.MODE_PIPER) VoicePrompter.MODE_MALE else m
+    }
 
     /** v3.3: «مسیریابی به اینجا» با مسیریاب داخلی آفلاین (به‌جای geo:) */
     private fun routeTo(h: PlaceHit) {
@@ -1278,7 +1282,8 @@ class MainActivity : Activity() {
         card.addView(vTitle)
         val vRow = LinearLayout(this)
         vRow.orientation = LinearLayout.HORIZONTAL
-        val modes = listOf(VoicePrompter.MODE_CLIPS to "انسانی", VoicePrompter.MODE_PIPER to "مصنوعی", VoicePrompter.MODE_TTS to "صدای گوشی", VoicePrompter.MODE_MUTE to "بی‌صدا")
+        // v3.6.0: حالت Piper از تنظیمات حذف شد (فایل‌هایش جایگزین می‌مانند؛ مقدار قدیمی "piper" هنوز کار می‌کند)
+        val modes = listOf(VoicePrompter.MODE_CLIPS to "سخنگوی زن (پیش‌فرض)", VoicePrompter.MODE_MALE to "سخنگوی مرد (OsmAnd)", VoicePrompter.MODE_TTS to "صدای گوشی", VoicePrompter.MODE_MUTE to "بی‌صدا")
         val modeViews = ArrayList<TextView>()
         fun paintModes() {
             val cur = voiceMode()

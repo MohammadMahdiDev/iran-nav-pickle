@@ -17,8 +17,9 @@ import java.io.File
 
 /**
  * سخنگوی فارسی آفلاین (v3.5.0): اعلان‌ها را با کلیپ‌های Opus بستهٔ `assets/voice/` (manifest.json) پخش می‌کند.
- * - حالت‌ها (pref `voice_mode`): [MODE_CLIPS] پیش‌فرض = صدای انسانی OsmAnd (v3.6.0)، [MODE_PIPER] صدای مصنوعی Piper،
- *   [MODE_TTS] صدای گوشی، [MODE_MUTE] بی‌صدا. اگر کلیپ انسانی نباشد ← دنبالهٔ Piper ← TTS گوشی.
+ * - حالت‌ها (pref `voice_mode`): [MODE_CLIPS] پیش‌فرض = سخنگوی زن (صدای رسمی پروژه، v3.6.0)، [MODE_MALE] سخنگوی مرد
+ *   (صدای انسانی OsmAnd)، [MODE_TTS] صدای گوشی، [MODE_MUTE] بی‌صدا. [MODE_PIPER] دیگر در تنظیمات نیست ولی مقدار قدیمی
+ *   کار می‌کند. زنجیرهٔ جایگزین: زن ← OsmAnd ← Piper ← TTS گوشی (مرد: OsmAnd ← Piper ← TTS).
  * - AudioAttributes با USAGE_ASSISTANCE_NAVIGATION_GUIDANCE و AudioFocus با AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
  *   تا موسیقی خودرو کم و پس از پایان اعلان آزاد شود.
  * - صف اولویت‌دار و حذف تکرار ۱۰ ثانیه‌ای در [VoiceQueue]؛ دو MediaPlayer پشت‌سرهم با setNextMediaPlayer.
@@ -33,6 +34,7 @@ class VoicePrompter(
 ) {
     companion object {
         const val MODE_CLIPS = "clips"
+        const val MODE_MALE = "male"
         const val MODE_PIPER = "piper"
         const val MODE_TTS = "tts"
         const val MODE_MUTE = "mute"
@@ -88,10 +90,15 @@ class VoicePrompter(
         val gen = ++generation
         requestFocus()
         if (mode() == MODE_TTS) { sayTts(cue.text, gen); return }
-        var plan = VoiceSequencer.plan(cue, streetTts = ttsReady(),
-            voice = if (mode() == MODE_PIPER) VoiceKind.PIPER else VoiceKind.HUMAN)
-        if (plan.clips.any { clips[it]?.isFile != true }) {
-            val alt = VoiceSequencer.plan(cue, streetTts = ttsReady(), voice = VoiceKind.PIPER)
+        val chain = when (mode()) {
+            MODE_PIPER -> listOf(VoiceKind.PIPER)
+            MODE_MALE -> listOf(VoiceKind.HUMAN, VoiceKind.PIPER)
+            else -> listOf(VoiceKind.FEMALE, VoiceKind.HUMAN, VoiceKind.PIPER)
+        }
+        var plan = VoiceSequencer.plan(cue, streetTts = ttsReady(), voice = chain[0])
+        for (k in chain.drop(1)) {
+            if (plan.clips.all { clips[it]?.isFile == true }) break
+            val alt = VoiceSequencer.plan(cue, streetTts = ttsReady(), voice = k)
             if (alt.clips.all { clips[it]?.isFile == true }) plan = alt
         }
         val files = plan.clips.map { clips[it] }

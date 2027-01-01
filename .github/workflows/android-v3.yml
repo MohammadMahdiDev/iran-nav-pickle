@@ -165,12 +165,14 @@ jobs:
           m = json.load(open(d + "/manifest.json", encoding="utf-8"))
           ids = [l.split("\t")[0] for f in ("voice/phrases.tsv", "voice/osmand.tsv")
                  for l in open(f, encoding="utf-8") if l.strip() and not l.startswith("#")]
+          ids += ["fem_" + l.split("\t")[0] for l in open("voice/phrases.tsv", encoding="utf-8")
+                  if l.strip() and not l.startswith("#")]   # v3.6.0: سخنگوی زن (پیش‌فرض)
           have = {c["id"] for c in m["clips"]}
           miss = [i for i in ids if i not in have or not os.path.isfile(os.path.join(d, i + ".ogg"))]
           total = sum(os.path.getsize(os.path.join(d, c["file"])) for c in m["clips"])
           print("voice:", m["voice"], "| license:", m["license"])
           print("clips:", len(m["clips"]), "total bytes:", total)
-          for src in ("osmand", "piper"):
+          for src in ("female", "osmand", "piper"):
               cs = [c for c in m["clips"] if c.get("source") == src]
               print(src, "clips:", len(cs), "bytes:", sum(os.path.getsize(os.path.join(d, c["file"])) for c in cs))
           assert os.path.isfile(d + "/LICENSE-osmand-fa.txt")

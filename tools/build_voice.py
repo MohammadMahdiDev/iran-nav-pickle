@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """ساخت بستهٔ صوتی آفلاین «سخنگوی فارسی» از voice/phrases.tsv و voice/osmand.tsv (فقط در CI اجرا می‌شود).
 
+v3.6.0 (به‌روز): صدای پیش‌فرض = صدای زنانهٔ رسمی پروژه (voice/source/female-v2/<id>.mp3، ساخته‌شده با Gemini TTS
+صدای Kore؛ همهٔ ۵۵ شناسهٔ phrases.tsv) → سکوت‌بری + loudnorm ≈ -16 LUFS + Opus 28k، بدون تغییر سرعت → fem_<id>.ogg.
+OsmAnd (×۱٫۵) «سخنگوی مرد» و Piper جایگزین می‌مانند. نمونه: voice/samples/sample-female-v2.ogg.
+
 v3.6.0: صدای پیش‌فرض = صدای ضبط‌شدهٔ انسانی فارسی OsmAnd (GPLv3، commit ثابت در osmand.tsv) → atempo=1.5
 (گام صدا حفظ می‌شود) → سکوت‌بری فشرده → loudnorm ≈ -16 LUFS → Opus. شناسه‌ها `osm_*`.
 Piper fa_IR-amir (CC0) برای عبارت‌هایی که OsmAnd ندارد و به‌عنوان صدای جایگزین «مصنوعی» می‌ماند
@@ -21,6 +25,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHRASES = os.path.join(ROOT, "voice", "phrases.tsv")
 OSMAND = os.path.join(ROOT, "voice", "osmand.tsv")
 SAMPLES = os.path.join(ROOT, "voice", "samples")
+FEMALE_DIR = os.path.join(ROOT, "voice", "source", "female-v2")
+FEMALE_PREFIX = "fem_"
 OSMAND_REPO = "osmandapp/OsmAnd-resources"
 BITRATE = "28k"
 PIPER_CFG = dict(length_scale=0.95, noise_scale=0.55, noise_w_scale=0.75)
@@ -32,6 +38,7 @@ SAMPLE_HUMAN = [["osm_after", "osm_200", "osm_meters", "osm_right"],
                 ["osm_reached_destination", "dest_right"]]
 SAMPLE_PIPER = [["dist_200m", "turn_right"], ["dist_1_5km", "roundabout_exit_3"], ["now", "slight_left"],
                 ["alert_camera", "limit_60"], ["alert_arrived", "dest_right"]]
+SAMPLE_FEMALE = [[FEMALE_PREFIX + c for c in s] for s in SAMPLE_PIPER]
 MAX_TOTAL = 4 * 1024 * 1024
 
 
@@ -69,6 +76,10 @@ def source_hash(voice_name):
     h.update(open(OSMAND, "rb").read())
     h.update(open(os.path.abspath(__file__), "rb").read())
     h.update(voice_name.encode())
+    if os.path.isdir(FEMALE_DIR):
+        for fn in sorted(os.listdir(FEMALE_DIR)):
+            h.update(fn.encode())
+            h.update(open(os.path.join(FEMALE_DIR, fn), "rb").read())
     return h.hexdigest()
 
 
@@ -91,9 +102,10 @@ def synth(voice, text, path):
 
 # Piper: EQ ملایم (کمی گرمی ۲۰۰Hz، کاهش تیزی ۴–۷kHz) بدون افکت؛ OsmAnd: ۱٫۵ برابر تندتر با حفظ گام (atempo)
 PRE = {"piper": "highpass=f=70,equalizer=f=200:t=q:w=1:g=1.5,equalizer=f=4500:t=q:w=1.2:g=-2,equalizer=f=7000:t=q:w=1:g=-2.5,",
-       "osmand": "highpass=f=70,afftdn=nr=10:nf=-36,atempo=1.5,"}
+       "osmand": "highpass=f=70,afftdn=nr=10:nf=-36,atempo=1.5,",
+       "female": "highpass=f=60,"}   # ضبط تمیز TTS؛ سرعت دست نمی‌خورد
 # کف نویز ضبط OsmAnd ≈ -38dB است؛ آستانهٔ سکوت‌بری باید بالاتر از آن باشد
-THRESH = {"piper": "-42dB", "osmand": "-32dB"}
+THRESH = {"piper": "-42dB", "osmand": "-32dB", "female": "-45dB"}
 
 
 def process(src, dst, kind="piper"):
@@ -145,6 +157,14 @@ def main():
                 except Exception:
                     if attempt == 2: raise
             jobs.append((cid, src, "osmand", fn))
+        missing_fem = []
+        for cid, text in read_phrases():
+            mp3 = os.path.join(FEMALE_DIR, cid + ".mp3")
+            if os.path.isfile(mp3):
+                jobs.append((FEMALE_PREFIX + cid, mp3, "female", text))
+            else:
+                missing_fem.append(cid)
+        print("female-v2 clips:", len(read_phrases()) - len(missing_fem), "missing:", missing_fem)
         for cid, text in read_phrases():
             wav = os.path.join(tmp, cid + ".wav")
             synth(voice, text, wav)
@@ -159,16 +179,23 @@ def main():
             clips.append({"id": cid, "file": cid + ".ogg", "durationMs": ms, "text": text, "source": kind})
             print("%-26s %-6s %5d ms %6d B  %s" % (cid, kind, ms, size, text))
         os.makedirs(SAMPLES, exist_ok=True)
-        for name, seqs in (("sample-osmand-fa-1.5x.ogg", SAMPLE_HUMAN), ("sample-piper-amir.ogg", SAMPLE_PIPER)):
+        have = {c["id"] for c in clips}
+        samples = [("sample-osmand-fa-1.5x.ogg", SAMPLE_HUMAN), ("sample-piper-amir.ogg", SAMPLE_PIPER)]
+        if all(c in have for s in SAMPLE_FEMALE for c in s):
+            samples.insert(0, ("sample-female-v2.ogg", SAMPLE_FEMALE))
+        for name, seqs in samples:
             make_sample([[os.path.join(a.out, c + ".ogg") for c in s] for s in seqs], os.path.join(SAMPLES, name), tmp)
             print("sample", name, os.path.getsize(os.path.join(SAMPLES, name)), "B")
     n_osm = sum(1 for c in clips if c["source"] == "osmand")
-    json.dump({"version": 2, "voice": "OsmAnd fa human voice ×1.5 (default) + " + a.voice_name + " (fallback/alternative)",
-               "license": "osm_*: GPLv3 — OsmAnd-resources voice/fa (see LICENSE-osmand-fa.txt); others: " + a.license,
+    n_fem = sum(1 for c in clips if c["source"] == "female")
+    json.dump({"version": 3, "voice": "fem_*: project's official female voice (Gemini TTS, voice Kore; default) + "
+               "osm_*: OsmAnd fa human voice ×1.5 (male) + " + a.voice_name + " (fallback)",
+               "license": "fem_*: project owner's own recording (voice/source/female-v2); osm_*: GPLv3 — OsmAnd-resources "
+               "voice/fa (see LICENSE-osmand-fa.txt); others: " + a.license,
                "osmandCommit": osm_sha, "format": "opus/ogg mono " + BITRATE,
                "loudness": "-16 LUFS", "sourceHash": sh, "clips": clips},
               open(man_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print("clips=%d (osmand %d, piper %d) total=%d bytes" % (len(clips), n_osm, len(clips) - n_osm, total))
+    print("clips=%d (female %d, osmand %d, piper %d) total=%d bytes" % (len(clips), n_fem, n_osm, len(clips) - n_osm - n_fem, total))
     if total > MAX_TOTAL:
         sys.exit("voice pack too large: %d" % total)
 
