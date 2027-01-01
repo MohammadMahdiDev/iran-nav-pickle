@@ -116,13 +116,13 @@ class VoiceSequencerTest {
         val dists = listOf<Double?>(null, 10.0, 50.0, 90.0, 150.0, 250.0, 350.0, 450.0, 550.0, 650.0, 700.0, 850.0, 950.0, 1100.0,
             1300.0, 1600.0) + (2..12).map { it * 1000.0 }
         for (m in Maneuver.values()) for (d in dists) for (side in -1..1) for (ex in 0..9)
-            ids += VoiceSequencer.plan(SpeechCue.maneuver(step(m, exit = ex), d, side), voice = P).clips
-        for (side in -1..1) ids += VoiceSequencer.plan(SpeechCue.arrived(side), voice = P).clips
-        ids += VoiceSequencer.plan(SpeechCue.rerouted(), voice = P).clips
+            ids += VoiceSequencer.plan(SpeechCue.maneuver(step(m, exit = ex), d, side), voice = kind).clips
+        for (side in -1..1) ids += VoiceSequencer.plan(SpeechCue.arrived(side), voice = kind).clips
+        ids += VoiceSequencer.plan(SpeechCue.rerouted(), voice = kind).clips
         ids += VoiceSequencer.plan(SpeechCue.navStarted(), voice = kind).clips
         for (l in 0..150) {
-            ids += VoiceSequencer.plan(SpeechCue.camera(l), voice = P).clips
-            ids += VoiceSequencer.plan(SpeechCue.overspeed(l), voice = P).clips
+            ids += VoiceSequencer.plan(SpeechCue.camera(l), voice = kind).clips
+            ids += VoiceSequencer.plan(SpeechCue.overspeed(l), voice = kind).clips
         }
         return ids
     }
