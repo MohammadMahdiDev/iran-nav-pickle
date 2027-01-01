@@ -106,6 +106,7 @@
 ## v3.9.0 (30900 / 3.9.0)
 39. **سرویس پیش‌زمینه:** `nav/NavService.kt` (foregroundServiceType=location، کانال `nav` با IMPORTANCE_LOW، اعلان ثابت؛ خودش موقعیت نمی‌گیرد). `startNavigation` و `resumeCarriedNavigation` → `NavService.start`؛ `endNavigation` و `onDestroy` با `isFinishing` → `stop`. مانیفست: FOREGROUND_SERVICE، FOREGROUND_SERVICE_LOCATION، POST_NOTIFICATIONS (یک بار با pref `notif_asked`، requestCode 43). شنوندهٔ LocationManager در Activity می‌ماند (stopLocation فقط در onDestroy).
     - **چرخش:** `onConfigurationChanged` پیش از `recreate()` مقصد، حالت، plan و tracker را در `NavCarry` (شیء درون فرایند) می‌گذارد؛ پس از بارگذاری استایل `resumeCarriedNavigation()` بدون اعلام صوتی و بدون مسیریابی دوباره ادامه می‌دهد.
+    - کامیت be7aca1 (شامل v3.8.0 که run #25 آن با push بعدی لغو شد) → android-v3 **run #26 (53189459775) سبز** → ریلیز `app-v3.9.0`: arm64 38,401,546 B، v7a 35,245,860 B، universal 46,845,806 B (حدود ۱۶۴ بایت بیشتر از 3.7.1). ریلیز جدای 3.8.0 ساخته نشد.
     - انجام‌نشده: مسیر بین استان‌ها (گراف سراسری راه‌های اصلی) و راهنمای لاین (turn:lanes از OSM در گراف) — هر دو تغییر CI ساخت گراف می‌خواهند. روی گوشی تست نشده.
 
 ## آخرین وضعیت
