@@ -174,6 +174,10 @@ class MainActivity : Activity() {
         if (!prefs.getBoolean("theme_v36_applied", false)) {
             prefs.edit().putString("theme_id", Themes.NOON_CLEAR.id).putBoolean("theme_v36_applied", true).apply()
         }
+        // v3.7.0: طرح تازه («فیروزه و زر» روز؛ «شب شیشه‌ای» در تنظیمات) یک بار فعال می‌شود
+        if (!prefs.getBoolean("theme_v37_applied", false)) {
+            prefs.edit().putString("theme_id", Themes.FIROOZEH_ZAR.id).putBoolean("theme_v37_applied", true).apply()
+        }
         theme = Themes.byId(prefs.getString("theme_id", null))
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // v3: نمایش افقی (مانیتور خودرو ۱۰۲۴×۶۰۰) همیشه با حالت رانندگی سه‌بعدی شروع می‌شود؛
@@ -766,6 +770,10 @@ class MainActivity : Activity() {
     private var navBannerSub: TextView? = null
     private var navBannerIcon: ManeuverIconView? = null
     private var navInfo: TextView? = null
+    // v3.7.0: زمان درشت رنگی و «مسافت · رسیدن» در کارت پایین؛ چیپ «سپس …» زیر بنر
+    private var navTime: TextView? = null
+    private var navMeta: TextView? = null
+    private var navThen: TextView? = null
     private var lastRerouteMs = 0L
     private var routing = false
     private var tts: TextToSpeech? = null
@@ -903,6 +911,30 @@ class MainActivity : Activity() {
             PersianFormat.clock(eta.get(java.util.Calendar.HOUR_OF_DAY), eta.get(java.util.Calendar.MINUTE))
     }
 
+    /** v3.7.0: زمان، مسافت و ساعت رسیدن جدا (همان محاسبهٔ summary) */
+    private fun summaryParts(p: NavEngine.Plan, remainingM: Double? = null): Triple<String, String, String> {
+        val dist = remainingM ?: p.route.distanceM
+        val secs = if (remainingM == null) p.route.durationS else p.route.durationS * (remainingM / p.route.distanceM.coerceAtLeast(1.0))
+        val mins = Math.max(1, Math.round(secs / 60.0).toInt())
+        val eta = java.util.Calendar.getInstance().apply { add(java.util.Calendar.SECOND, secs.toInt()) }
+        return Triple(PersianFormat.duration(mins), PersianFormat.distance(dist),
+            "رسیدن " + PersianFormat.clock(eta.get(java.util.Calendar.HOUR_OF_DAY), eta.get(java.util.Calendar.MINUTE)))
+    }
+
+    private fun setEta(p: NavEngine.Plan, remainingM: Double?) {
+        val (t, d, e) = summaryParts(p, remainingM)
+        navTime?.text = t
+        navMeta?.text = "$d  —  $e"
+    }
+
+    /** v3.7.0: دکمهٔ قرمز پرشده (پایان) */
+    private fun dangerButton(text: String, onClick: () -> Unit): TextView {
+        val b = navButton(text, false, onClick)
+        b.setTextColor(Color.WHITE)
+        b.background = roundedBg(Color.parseColor(theme.danger), 24f, Color.parseColor("#22FFFFFF"), 1f)
+        return b
+    }
+
     private fun navButton(text: String, primary: Boolean, onClick: () -> Unit): TextView {
         val b = TextView(this)
         b.text = text
@@ -936,18 +968,45 @@ class MainActivity : Activity() {
             card.addView(t)
             return t
         }
+        // v3.7.0: زمان درشت به رنگ تأکید + «مسافت — رسیدن» کنار آن
+        fun etaRow(pp: NavEngine.Plan, remaining: Double?) {
+            val r = LinearLayout(this)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            val t = TextView(this)
+            t.textSize = if (landscapeNow()) 30f else 28f
+            t.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+            t.setTextColor(Color.parseColor(theme.accent))
+            t.includeFontPadding = false
+            t.maxLines = 1
+            val m = TextView(this)
+            m.textSize = 14f
+            m.setTextColor(Color.parseColor(theme.uiTextDim))
+            m.maxLines = 1
+            r.addView(t)
+            r.addView(m, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+            card.addView(r)
+            navTime = t; navMeta = m
+            setEta(pp, remaining)
+        }
         if (navActive && p != null) {
-            navInfo = line(summary(p, tracker?.let { (it.totalM - it.alongM).coerceAtLeast(0.0) }), 15f, true, theme.uiText)
+            etaRow(p, tracker?.let { (it.totalM - it.alongM).coerceAtLeast(0.0) })
+            line("به: " + dest.title, 15f, true, theme.uiText)
+            navInfo = null
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            row.setPadding(0, dp(8), 0, 0)
-            row.addView(navButton("پایان مسیریابی", false) { endNavigation() }, LinearLayout.LayoutParams(0, dp(52), 1f))
+            row.setPadding(0, dp(10), 0, 0)
+            row.addView(navButton("نمای کلی مسیر", true) { plan?.let { fitRoute(it) } }, LinearLayout.LayoutParams(0, dp(52), 1.3f))
+            row.addView(dangerButton("پایان") { endNavigation() }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8) })
             card.addView(row)
         } else {
-            line("به: " + dest.title, 18f, true, theme.uiText)
+            navTime = null; navMeta = null
+            if (p != null) etaRow(p, null)
+            line("به: " + dest.title, 16f, true, theme.uiText)
             val from = line("از: " + (navOrigin?.title ?: "موقعیت فعلی") + "  (تغییر)", 13f, false, theme.accent)
             from.setOnClickListener { openSearch(forOrigin = true) }
-            line(if (p != null) summary(p) else (message ?: ""), 14f, p != null, if (p != null) theme.uiText else theme.uiTextDim)
+            if (p == null) line(message ?: "", 14f, false, theme.uiTextDim)
             if (p != null && plans.size > 1) {
                 // v3.3: انتخاب بین مسیرهای پیشنهادی
                 val chips = LinearLayout(this)
@@ -1010,7 +1069,7 @@ class MainActivity : Activity() {
         navDest = null; navOrigin = null
         pushRoute()
         routeCard?.let { overlay.removeView(it) }
-        routeCard = null; navInfo = null
+        routeCard = null; navInfo = null; navTime = null; navMeta = null; navThen = null
         liftBottomWidgets()
         navBanner?.let { overlay.removeView(it) }
         navBanner = null; navBannerIcon = null
@@ -1030,23 +1089,27 @@ class MainActivity : Activity() {
         b.layoutDirection = View.LAYOUT_DIRECTION_RTL
         // v3.6.0: بنر تازه — آیکن بزرگ مانور (Canvas) + فاصلهٔ درشت + متن دستور (همان s.text) + دکمهٔ صدا
         // v3.6.2: بنر با گرادیان رنگ تأکید (مثل تابلوی راهنما)، متن روی تأکید، سایهٔ درشت
+        // v3.7.0: رنگ‌های بنر از تم (فیروزه‌ای روز، شیشه‌ای شب)؛ تم‌های قدیمی همان گرادیان accent
         val acc = Color.parseColor(theme.accent)
-        val onAcc = Color.parseColor(theme.onAccent)
-        b.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(acc, blend(acc, Color.BLACK, 0.28f))).apply {
-            cornerRadius = dp(26).toFloat() }
+        val onAcc = Color.parseColor(theme.bannerText ?: theme.onAccent)
+        val g0 = theme.bannerStart?.let { Color.parseColor(it) } ?: acc
+        val g1 = theme.bannerEnd?.let { Color.parseColor(it) } ?: blend(acc, Color.BLACK, 0.28f)
+        b.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(g0, g1)).apply {
+            cornerRadius = dp(26).toFloat()
+            theme.bannerBorder?.let { setStroke(dp(1), Color.parseColor(it)) } }
         b.elevation = dp(14).toFloat()
         b.setPadding(dp(14), dp(12), dp(14), dp(12))
         val land = landscapeNow()
         val icon = ManeuverIconView(this)
-        icon.bg = Color.argb(46, Color.red(onAcc), Color.green(onAcc), Color.blue(onAcc))
-        icon.fg = onAcc
+        icon.bg = theme.iconBg?.let { Color.parseColor(it) } ?: Color.argb(46, Color.red(onAcc), Color.green(onAcc), Color.blue(onAcc))
+        icon.fg = theme.iconFg?.let { Color.parseColor(it) } ?: onAcc
         icon.contentDescription = "نماد مانور بعدی"
         val main = TextView(this)
         main.textSize = if (land) 18f else 16f
         main.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        main.setTextColor(onAcc)
+        main.setTextColor(theme.bannerText2?.let { Color.parseColor(it) } ?: onAcc)
         main.maxLines = 2
-        main.alpha = 0.92f
+        if (theme.bannerText2 == null) main.alpha = 0.92f
         val sub = TextView(this)
         sub.textSize = if (land) 30f else 26f
         sub.setTextColor(onAcc)
@@ -1073,11 +1136,32 @@ class MainActivity : Activity() {
         rowB.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
         rowB.addView(mute, LinearLayout.LayoutParams(dp(48), dp(48)))
         b.addView(rowB)
+        // v3.7.0: بنر + چیپ «سپس …» (مانور بعد از بعدی) زیر آن، سمت راست
+        val outer = LinearLayout(this)
+        outer.orientation = LinearLayout.VERTICAL
+        outer.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        outer.clipToPadding = false
+        outer.setPadding(0, 0, 0, dp(10))
+        outer.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val then = TextView(this)
+        then.textSize = 14f
+        then.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        then.setTextColor(Color.parseColor(theme.chipText ?: theme.uiText))
+        then.maxLines = 1
+        then.ellipsize = android.text.TextUtils.TruncateAt.END
+        then.gravity = Gravity.CENTER_VERTICAL
+        then.minHeight = dp(40)
+        then.setPadding(dp(16), dp(6), dp(16), dp(6))
+        then.background = roundedBg(Color.parseColor(theme.chipBg ?: theme.card), 20f, Color.parseColor(theme.divider), 1f)
+        then.elevation = dp(6).toFloat()
+        then.visibility = View.GONE
+        outer.addView(then, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(8); gravity = Gravity.START; marginStart = dp(4) })
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
         lp.setMargins(sideInset + dp(12), topInset + dp(10), sideInset + dp(12), 0)
         if (landscapeNow()) { lp.width = dp(520); lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
-        overlay.addView(b, lp)
-        navBanner = b; navBannerMain = main; navBannerSub = sub; navBannerIcon = icon
+        overlay.addView(outer, lp)
+        navBanner = outer; navBannerMain = main; navBannerSub = sub; navBannerIcon = icon; navThen = then
         updateNavBanner(null)
     }
 
@@ -1093,6 +1177,16 @@ class MainActivity : Activity() {
         navBannerSub?.text = if (off) "خارج از مسیر — در حال مسیریابی دوباره" else Instructions.spokenDistance(d)
         navBannerSub?.textSize = if (off) 16f else if (landscapeNow()) 30f else 26f
         navInfo?.text = summary(p, u?.remainingM)
+        if (navTime != null) setEta(p, u?.remainingM)
+        // v3.7.0: «سپس …» با همان متن دستور گام بعدی (منطق دستورها بدون تغییر)
+        val nx = steps.getOrNull(idx + 1)
+        val th = navThen
+        if (th != null) {
+            if (!off && nx != null && nx.maneuver != Maneuver.ARRIVE && s.maneuver != Maneuver.ARRIVE) {
+                th.text = "سپس " + nx.text
+                th.visibility = View.VISIBLE
+            } else th.visibility = View.GONE
+        }
     }
 
     private fun onNavLocation(loc: Location) {

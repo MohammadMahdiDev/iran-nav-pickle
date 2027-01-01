@@ -68,7 +68,9 @@ class SpeedometerView(context: Context) : View(context) {
         val cx = w / 2f
         val cy = h / 2f
         val pad = dp(3f)
-        val r = min(w, h) / 2f - pad
+        // v3.7.0: با تابلوی محدودیت سرعت، دایره کمی کوچک‌تر می‌شود تا تابلو گوشهٔ بالا-راست بنشیند
+        val sign = limitKmh > 0 && hasFix
+        val r = min(w, h) / 2f - pad - (if (sign) min(w, h) * 0.06f else 0f)
 
         // شیشهٔ دایره‌ای
         fillPaint.color = glass
@@ -121,7 +123,7 @@ class SpeedometerView(context: Context) : View(context) {
         smallPaint.color = if (overLimit) danger else textDim
         val caption = when {
             !hasFix -> "در انتظار ماهواره"
-            limitKmh > 0 -> "محدودیت ${PersianFormat.digits(limitKmh)}"
+            limitKmh > 0 && !sign -> "محدودیت ${PersianFormat.digits(limitKmh)}"
             else -> "سرعت"
         }
         canvas.drawText(caption, cx, cy - r * 0.30f, smallPaint)
@@ -152,6 +154,23 @@ class SpeedometerView(context: Context) : View(context) {
             val py = cy + (arcRadius * Math.sin(a)).toFloat()
             fillPaint.color = if (overLimit) danger else accent
             canvas.drawCircle(px, py, dp(3.4f), fillPaint)
+        }
+
+        // v3.7.0: تابلوی گرد محدودیت سرعت (سفید با حاشیهٔ قرمز، عدد تیره) در گوشهٔ بالا-راست
+        if (sign) {
+            val sr = min(w, h) * 0.2f
+            val sx = w - sr - dp(1f)
+            val sy = sr + dp(1f)
+            fillPaint.color = Color.WHITE
+            canvas.drawCircle(sx, sy, sr, fillPaint)
+            strokePaint.shader = null
+            strokePaint.color = Color.parseColor("#D32F2F")
+            strokePaint.strokeWidth = sr * 0.2f
+            canvas.drawCircle(sx, sy, sr - sr * 0.1f, strokePaint)
+            val lt = PersianFormat.digits(limitKmh.coerceIn(0, 999))
+            textPaint.color = Color.parseColor("#1A1A1A")
+            textPaint.textSize = sr * (if (lt.length >= 3) 0.72f else 0.9f)
+            drawSpeedDigits(canvas, lt, sx, sy)
         }
     }
 

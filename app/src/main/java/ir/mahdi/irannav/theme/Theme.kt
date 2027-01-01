@@ -50,6 +50,19 @@ data class MapTheme(
     val divider: String = glassBorder,
     /** ارتفاع سایهٔ کارت‌ها (dp) */
     val elevationDp: Float = 8f,
+    // v3.7.0: رنگ‌های اختصاصی بنر ناوبری و چیپ «سپس …» (null = همان گرادیان accent / onAccent قدیمی)
+    val bannerStart: String? = null,
+    val bannerEnd: String? = null,
+    /** حاشیهٔ بنر (برای بنر شیشه‌ای شب) */
+    val bannerBorder: String? = null,
+    val bannerText: String? = null,
+    /** متن دستور زیر فاصله (کم‌رنگ‌تر از فاصله) */
+    val bannerText2: String? = null,
+    /** کاشی آیکن مانور و رنگ پیکان */
+    val iconBg: String? = null,
+    val iconFg: String? = null,
+    val chipBg: String? = null,
+    val chipText: String? = null,
 )
 
 object Themes {
@@ -286,7 +299,7 @@ object Themes {
     val NOON_CLEAR = MapTheme(
         id = "noon_clear",
         nameFa = "روز روشن",
-        subtitleFa = "روشن و آرام؛ سلسله‌مراتب واضح راه‌ها (پیش‌فرض)",
+        subtitleFa = "روشن و آرام؛ سلسله‌مراتب واضح راه‌ها",
         isDark = false,
         background = "#F2F1EE",
         landuse = mapOf(
@@ -403,7 +416,148 @@ object Themes {
         elevationDp = 12f
     )
 
-    val ALL = listOf(NOON_CLEAR, NIGHT_DRIVE, LAPIS_GOLD, MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)
+    /**
+     * v3.7.0 «فیروزه و زر» — تم روز پیش‌فرض (طرح C مالک): زمینهٔ کرم-کاهگلی، بزرگراه مسی، خیابان‌های عاجی،
+     * مسیر و رابط فیروزه‌ای، بنر گرادیان فیروزه‌ای با کاشی زرد-طلایی برای آیکن مانور.
+     */
+    val FIROOZEH_ZAR = MapTheme(
+        id = "firoozeh_zar",
+        nameFa = "فیروزه و زر",
+        subtitleFa = "روز ایرانی؛ کرم، فیروزه و طلا (پیش‌فرض روز)",
+        isDark = false,
+        background = "#F6F1E7",
+        landuse = mapOf(
+            "residential" to "#EFE8DA", "commercial" to "#EFE3D4", "retail" to "#F1E0D2",
+            "industrial" to "#E8E2D6", "education" to "#E6EAE2", "hospital" to "#F2E0DA",
+            "institutional" to "#ECE5DA", "military" to "#E7E1D5", "construction" to "#EAE3D4",
+            "cemetery" to "#D9E5D6", "farmland" to "#E6EBD4", "green" to "#D3E8D8",
+            "forest" to "#C8E0CE", "grass" to "#D6EAD7", "park" to "#CFE6D6",
+            "religious" to "#EDE4D6", "water" to "#A8D7D9"
+        ),
+        landuseFallback = "#EFE8DA",
+        park = mapOf(
+            "park" to "#CFE6D6", "garden" to "#C7E2CF", "forest" to "#BFDCC8",
+            "grass" to "#D3E8D6", "pitch" to "#C2E2CB", "golf" to "#C5E3CA",
+            "wetland" to "#C6E2E0", "cemetery" to "#D5E3D2", "green" to "#CEE6D4"
+        ),
+        parkFallback = "#CFE6D6",
+        water = "#9FD3D6",
+        waterway = "#7CC2C6",
+        buildingLow = "#E8DFCD",
+        buildingMid = "#DED2BC",
+        buildingHigh = "#D1C3A9",
+        buildingOpacity = 0.95,
+        roadCasing = "#CDBFA5",
+        roadFill = mapOf(
+            "motorway" to "#D98E3A", "trunk" to "#E4A85E", "primary" to "#F3D9A4",
+            "secondary" to "#F8E9C8", "tertiary" to "#FFFDF8", "residential" to "#FFFDF8",
+            "living" to "#FBF7EF", "service" to "#F8F3E9", "pedestrian" to "#F1EADD",
+            "track" to "#F2EBDD", "path" to "#F3EDE2"
+        ),
+        highwayAccent = "#B8702A",
+        rail = "#B9AC94",
+        label = "#3A2A14",
+        labelMinor = "#5C4A30",
+        labelMajor = "#2A2016",
+        labelHalo = "#FFFDF8",
+        place = "#2A2016",
+        placeSub = "#0A5C66",
+        poiLabel = "#5C4A30",
+        poiHalo = "#FFFDF8",
+        accent = "#0E8C8C",
+        accentSoft = "#330E8C8C",
+        danger = "#C0392B",
+        glass = "#F5FFFDF8",
+        glassBorder = "#33A08A60",
+        uiText = "#2A2016",
+        uiTextDim = "#7A6A52",
+        uiSurface = "#FFFDF8",
+        onAccent = "#FFFFFF",
+        card = "#FFFDF8",
+        divider = "#E7DCC6",
+        elevationDp = 10f,
+        bannerStart = "#0E8C8C",
+        bannerEnd = "#0A5C66",
+        bannerText = "#FFFFFF",
+        bannerText2 = "#DDF3F1",
+        iconBg = "#E3B766",
+        iconFg = "#2A2016",
+        chipBg = "#FFFDF8",
+        chipText = "#2A2016"
+    )
 
-    fun byId(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: NOON_CLEAR
+    /**
+     * v3.7.0 «شب شیشه‌ای» — تم شب (طرح Pickle): سرمه‌ای-آبی عمیق، راه‌های خاکستری-آبی با لبهٔ روشن،
+     * مسیر فیروزه‌ای-آسمانی درخشان، بنر و کارت‌های شیشه‌ای تیره با حاشیهٔ روشن.
+     */
+    val NIGHT_GLASS = MapTheme(
+        id = "night_glass",
+        nameFa = "شب شیشه‌ای",
+        subtitleFa = "سرمه‌ای با مسیر آبی درخشان (پیش‌فرض شب)",
+        isDark = true,
+        background = "#0B1424",
+        landuse = mapOf(
+            "residential" to "#101B2E", "commercial" to "#131E33", "retail" to "#152036",
+            "industrial" to "#111A2B", "education" to "#111E31", "hospital" to "#181A30",
+            "institutional" to "#121C30", "military" to "#0E1626", "construction" to "#0F1828",
+            "cemetery" to "#0F2126", "farmland" to "#102224", "green" to "#102A2A",
+            "forest" to "#0D2624", "grass" to "#112C2B", "park" to "#112E2B",
+            "religious" to "#141C33", "water" to "#0E2A45"
+        ),
+        landuseFallback = "#101B2E",
+        park = mapOf(
+            "park" to "#12302C", "garden" to "#13342F", "forest" to "#0F2B27",
+            "grass" to "#12312D", "pitch" to "#143A33", "golf" to "#143731",
+            "wetland" to "#102C38", "cemetery" to "#0F2126", "green" to "#112E2B"
+        ),
+        parkFallback = "#12302C",
+        water = "#0E2A45",
+        waterway = "#1E5A84",
+        buildingLow = "#1A2740",
+        buildingMid = "#22334F",
+        buildingHigh = "#2E4466",
+        buildingOpacity = 0.9,
+        roadCasing = "#56688A",
+        roadFill = mapOf(
+            "motorway" to "#3C4C68", "trunk" to "#374661", "primary" to "#313F59",
+            "secondary" to "#2B3850", "tertiary" to "#263248", "residential" to "#212C40",
+            "living" to "#1E293C", "service" to "#1B2536", "pedestrian" to "#222D42",
+            "track" to "#1B2434", "path" to "#1A2333"
+        ),
+        highwayAccent = "#6F84A8",
+        rail = "#3A4A66",
+        label = "#E6EEF8",
+        labelMinor = "#B3C1D6",
+        labelMajor = "#F2F6FC",
+        labelHalo = "#0B1424",
+        place = "#F4F8FD",
+        placeSub = "#8FD8F5",
+        poiLabel = "#C2CEE0",
+        poiHalo = "#0B1424",
+        accent = "#38C6F4",
+        accentSoft = "#3338C6F4",
+        danger = "#FF5A5F",
+        glass = "#EB142036",
+        glassBorder = "#40A8C8E8",
+        uiText = "#EAF2FB",
+        uiTextDim = "#93A4BD",
+        uiSurface = "#15213A",
+        onAccent = "#04121A",
+        card = "#EB17233B",
+        divider = "#33A8C8E8",
+        elevationDp = 12f,
+        bannerStart = "#EB1C2C47",
+        bannerEnd = "#EB132038",
+        bannerBorder = "#59A8C8E8",
+        bannerText = "#FFFFFF",
+        bannerText2 = "#B8C6DA",
+        iconBg = "#00000000",
+        iconFg = "#7FD8FF",
+        chipBg = "#EB17233B",
+        chipText = "#EAF2FB"
+    )
+
+    val ALL = listOf(FIROOZEH_ZAR, NIGHT_GLASS, NOON_CLEAR, NIGHT_DRIVE, LAPIS_GOLD, MIDNIGHT_OPAL, SMOKED_AMBER, DAWN_PEARL)
+
+    fun byId(id: String?): MapTheme = ALL.firstOrNull { it.id == id } ?: FIROOZEH_ZAR
 }
