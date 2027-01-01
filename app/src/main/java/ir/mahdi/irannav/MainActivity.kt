@@ -774,6 +774,8 @@ class MainActivity : Activity() {
     private var navTime: TextView? = null
     private var navMeta: TextView? = null
     private var navThen: TextView? = null
+    /** v3.8.0: انتخاب «مسیرهای دیگر» حین مسیریابی باز است (جایگزین‌ها روی نقشه دیده می‌شوند) */
+    private var navAlts = false
     private var lastRerouteMs = 0L
     private var routing = false
     private var tts: TextToSpeech? = null
@@ -830,6 +832,7 @@ class MainActivity : Activity() {
                     tracker = RouteTracker(p.route.points, p.steps, destLat = dest.lat, destLon = dest.lon)
                     pushRoute()
                     if (reroute) {
+                        if (navAlts) { navAlts = false; showRouteCard(p, null) }
                         speak(SpeechCue.rerouted())
                         updateNavBanner(null)
                     } else {
@@ -865,7 +868,7 @@ class MainActivity : Activity() {
         style?.getSourceAs<GeoJsonSource>("route")?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", features).toString())
         // جایگزین‌ها فقط در پیش‌نمایش
         val alts = JSONArray()
-        if (!navActive) for (q in plans) {
+        if (!navActive || navAlts) for (q in plans) {
             if (q === plan) continue
             val coords = JSONArray()
             val pts = q.route.points
@@ -875,6 +878,46 @@ class MainActivity : Activity() {
                 .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coords)).put("properties", JSONObject()))
         }
         style?.getSourceAs<GeoJsonSource>("route-alt")?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", alts).toString())
+    }
+
+    /** v3.8.0: «مسیرهای دیگر» حین مسیریابی — از موقعیت فعلی تا مقصد با جایگزین‌ها (همان NavEngine.plan) */
+    private fun showNavAlternatives() {
+        val dest = navDest ?: return
+        val here = lastLocation
+        if (here == null) { toast("موقعیت فعلی هنوز پیدا نشده"); return }
+        if (routing) return
+        routing = true
+        toast("در حال یافتن مسیرهای دیگر…")
+        val mode = navMode
+        routeExec.execute {
+            val res = runCatching { navEngine.plan(here.latitude, here.longitude, dest.lat, dest.lon, mode, alternatives = true) }
+                .getOrElse { Result.failure(it) }
+            runOnUiThread {
+                routing = false
+                if (!navActive || navDest !== dest) return@runOnUiThread
+                val list = res.getOrNull()
+                if (list == null || list.size < 2) { toast("مسیر دیگری پیدا نشد"); return@runOnUiThread }
+                plans = list
+                navAlts = true
+                pushRoute()
+                fitRoute(list.first())
+                showRouteCard(plan, null)
+            }
+        }
+    }
+
+    /** v3.8.0: یکی از مسیرهای دیگر انتخاب شد: راهنمایی روی آن ادامه می‌یابد */
+    private fun chooseNavAlternative(q: NavEngine.Plan?) {
+        navAlts = false
+        if (q != null) {
+            plan = q
+            tracker = RouteTracker(q.route.points, q.steps, destLat = navDest?.lat ?: Double.NaN, destLon = navDest?.lon ?: Double.NaN)
+        }
+        pushRoute()
+        updateNavBanner(null)
+        showRouteCard(plan, null)
+        followSuspended = false
+        followUser()
     }
 
     private fun selectPlan(i: Int) {
@@ -997,7 +1040,25 @@ class MainActivity : Activity() {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.setPadding(0, dp(10), 0, 0)
-            row.addView(navButton("نمای کلی مسیر", true) { plan?.let { fitRoute(it) } }, LinearLayout.LayoutParams(0, dp(52), 1.3f))
+            if (navAlts && plans.size > 1) {
+                // v3.8.0: چیپ‌های مسیرهای دیگر از موقعیت فعلی؛ «ادامهٔ همین مسیر» انتخاب را می‌بندد
+                val chips = LinearLayout(this)
+                chips.orientation = LinearLayout.HORIZONTAL
+                chips.setPadding(0, dp(8), 0, 0)
+                plans.forEachIndexed { i, q ->
+                    val mins = Math.max(1, Math.round(q.route.durationS / 60.0).toInt())
+                    val label = PersianFormat.duration(mins) + (if (q.via.isNotEmpty()) "\nاز " + q.via else "")
+                    val chip = navButton(label, false) { chooseNavAlternative(q) }
+                    chip.textSize = 12.5f; chip.maxLines = 2
+                    chip.setPadding(dp(6), dp(4), dp(6), dp(4))
+                    chips.addView(chip, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (i > 0) marginStart = dp(6) })
+                }
+                card.addView(chips)
+                row.addView(navButton("ادامهٔ همین مسیر", true) { chooseNavAlternative(null) }, LinearLayout.LayoutParams(0, dp(52), 1.3f))
+            } else {
+                row.addView(navButton("مسیرهای دیگر", true) { showNavAlternatives() }, LinearLayout.LayoutParams(0, dp(52), 1.3f))
+            }
             row.addView(dangerButton("پایان") { endNavigation() }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8) })
             card.addView(row)
         } else {
@@ -1069,7 +1130,7 @@ class MainActivity : Activity() {
         navDest = null; navOrigin = null
         pushRoute()
         routeCard?.let { overlay.removeView(it) }
-        routeCard = null; navInfo = null; navTime = null; navMeta = null; navThen = null
+        routeCard = null; navInfo = null; navTime = null; navMeta = null; navThen = null; navAlts = false
         liftBottomWidgets()
         navBanner?.let { overlay.removeView(it) }
         navBanner = null; navBannerIcon = null
