@@ -170,6 +170,18 @@ jobs:
                           "fileName": f"{p['id']}.mbtiles", "sizeBytes": os.path.getsize(f), "sha256": h.hexdigest(),
                           "url": f"{base}/{p['id']}.mbtiles", "minzoom": st.get("minzoom"), "maxzoom": st.get("maxzoom"),
                           "tiles": st.get("tiles")})
+          # v3.3: فیلدهای search/graph ریلیز فعلی حفظ می‌شوند تا تا اجرای گردش‌کار extras اپ بی‌گراف نماند
+          old = {}
+          try:
+              import urllib.request
+              with urllib.request.urlopen(f"{base}/provinces-manifest.json", timeout=60) as r:
+                  old = {x["id"]: x for x in json.load(r).get("provinces", [])}
+          except Exception as e:
+              print("no previous manifest:", e)
+          for x in out:
+              for k in ("search", "graph"):
+                  if k in old.get(x["id"], {}):
+                      x[k] = old[x["id"]][k]
           m = {"version": 3, "format": "mbtiles-mvt", "tag": tag,
                "generatedAt": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
                "source": "OpenStreetMap via Geofabrik (ODbL)", "provinces": out}
@@ -191,3 +203,12 @@ jobs:
               --notes "کاشی‌های برداری MVT (MBTiles) برای MapLibre Native با همان لایه‌های نقشهٔ تهران؛ دادهٔ OpenStreetMap از Geofabrik (ODbL). فهرست، اندازه و SHA-256 در provinces-manifest.json."
           fi
           gh release upload "$TAG" out/*.mbtiles out/provinces-manifest.json --clobber
+
+  # v3.3: پس از هر انتشار نقشه‌ها، نمایهٔ جستجو و گراف مسیریابی هم از همان دادهٔ روز ساخته و در manifest ادغام می‌شود
+  extras:
+    needs: publish
+    if: ${{ needs.publish.result == 'success' }}
+    uses: ./.github/workflows/build-provinces-extras.yml
+    with:
+      tag: ${{ github.event.inputs.tag || 'provinces-v3' }}
+    secrets: inherit

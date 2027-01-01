@@ -1,9 +1,16 @@
-name: Build offline province search index (SQLite FTS4)
-# نمایهٔ جستجوی آفلاین هر استان (tools/build_search.py) → ریلیز provinces-v3 + افزودن فیلد search به provinces-manifest.json همان ریلیز
+name: Build province search index + routing graph
+# v3.3: هر استان → نمایهٔ جستجو (tools/build_search.py، SQLite FTS4) و گراف مسیریابی (tools/build_graph.py)
+# → ریلیز provinces-v3 + فیلدهای search و graph در provinces-manifest.json همان ریلیز.
+# build-provinces-mbtiles.yml پس از انتشار نقشه‌ها این گردش‌کار را (workflow_call) دوباره اجرا می‌کند.
 on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        default: "provinces-v3"
   push:
     branches: [v3-maplibre]
-    paths: [".github/workflows/build-provinces-search.yml", "tools/build_search.py"]
+    paths: [".github/workflows/build-provinces-extras.yml", "tools/build_search.py", "tools/build_graph.py"]
   workflow_dispatch:
     inputs:
       tag:
@@ -58,7 +65,7 @@ jobs:
           path: iran-latest.osm.pbf
           key: ${{ needs.prepare.outputs.key }}
           fail-on-cache-miss: true
-      - name: Build ${{ matrix.id }}.search.sqlite
+      - name: Build ${{ matrix.id }}.search.sqlite + ${{ matrix.id }}.graph
         env:
           PID: ${{ matrix.id }}
         run: |
@@ -70,6 +77,8 @@ jobs:
           b=p['bbox'];print(f\"{b['minLon']},{b['minLat']},{b['maxLon']},{b['maxLat']}\")")
           osmium extract --strategy complete_ways --bbox "$BBOX" --overwrite -o small.osm.pbf iran-latest.osm.pbf
           python3 tools/build_search.py --pbf small.osm.pbf --bbox "$BBOX" --out "out/$PID.search.sqlite"
+          python3 tools/build_graph.py --pbf small.osm.pbf --bbox "$BBOX" --out "out/$PID.graph"
+          python3 tools/check_graph.py "out/$PID.graph"
           python3 - <<'PY'
           import sqlite3, os
           f = f"out/{os.environ['PID']}.search.sqlite"; c = sqlite3.connect(f)
@@ -80,8 +89,10 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: search-${{ matrix.id }}
-          path: out/*.search.sqlite
+          name: extras-${{ matrix.id }}
+          path: |
+            out/*.search.sqlite
+            out/*.graph
           retention-days: 7
 
   publish:
@@ -92,13 +103,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: search-*
+          pattern: extras-*
           path: out
           merge-multiple: true
-      - name: Merge search entries into manifest + upload
+      - name: Merge search + graph entries into manifest + upload
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || 'provinces-v3' }}
+          TAG: ${{ inputs.tag || github.event.inputs.tag || 'provinces-v3' }}
         run: |
           set -euo pipefail
           gh release download "$TAG" -p provinces-manifest.json -D out --clobber
@@ -107,21 +118,28 @@ jobs:
           tag = os.environ["TAG"]; repo = os.environ["GITHUB_REPOSITORY"]
           base = f"https://github.com/{repo}/releases/download/{tag}"
           m = json.load(open("out/provinces-manifest.json", encoding="utf-8"))
-          n = 0
+          n = ng = 0
           for p in m["provinces"]:
               f = f"out/{p['id']}.search.sqlite"
-              if not os.path.exists(f):
-                  continue
-              h = hashlib.sha256(open(f, "rb").read()).hexdigest()
-              p["search"] = {"fileName": os.path.basename(f), "url": f"{base}/{os.path.basename(f)}",
-                             "sizeBytes": os.path.getsize(f), "sha256": h, "format": "sqlite-fts4"}
-              n += 1
+              if os.path.exists(f):
+                  h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+                  p["search"] = {"fileName": os.path.basename(f), "url": f"{base}/{os.path.basename(f)}",
+                                 "sizeBytes": os.path.getsize(f), "sha256": h, "format": "sqlite-fts4"}
+                  n += 1
+              f = f"out/{p['id']}.graph"
+              if os.path.exists(f):
+                  h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+                  p["graph"] = {"fileName": os.path.basename(f), "url": f"{base}/{os.path.basename(f)}",
+                                "sizeBytes": os.path.getsize(f), "sha256": h, "format": "irng-1"}
+                  ng += 1
+          print("graph entries", ng, "/", len(m["provinces"]),
+                "total MB", round(sum(p.get("graph", {}).get("sizeBytes", 0) for p in m["provinces"]) / 1e6, 1))
           json.dump(m, open("out/provinces-manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
           print("search entries", n, "/", len(m["provinces"]),
                 "total MB", round(sum(p.get("search", {}).get("sizeBytes", 0) for p in m["provinces"]) / 1e6, 1))
           PY
-          gh release upload "$TAG" out/*.search.sqlite out/provinces-manifest.json --clobber
+          gh release upload "$TAG" out/*.search.sqlite out/*.graph out/provinces-manifest.json --clobber
       - uses: actions/upload-artifact@v4
         with:
-          name: provinces-manifest-with-search
+          name: provinces-manifest-with-extras
           path: out/provinces-manifest.json

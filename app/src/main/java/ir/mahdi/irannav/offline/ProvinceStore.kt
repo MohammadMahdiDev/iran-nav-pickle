@@ -121,6 +121,7 @@ object ProvinceStore {
         File(dir, "$id.mbtiles.part").delete()
         File(dir, "$id.mbtiles.part.sha").delete()
         searchFile(id).delete()
+        graphFile(id).delete()
         saveInstalled(installed() - id)
         notifyChanged()
     }
@@ -166,6 +167,7 @@ object ProvinceStore {
             partSha.delete()
             saveInstalled(installed() + (e.id to ProvinceLogic.installedRecord(e)))
             downloadSearch(e, cancel)
+            downloadGraph(e, cancel)
             active.remove(e.id)
         } catch (_: InterruptedException) {
             active.remove(e.id) // لغو: part می‌ماند تا بعداً با Range ادامه یابد
@@ -178,6 +180,41 @@ object ProvinceStore {
     }
 
     fun searchFile(id: String) = File(dir, "$id.search.sqlite")
+    fun graphFile(id: String) = File(dir, "$id.graph")
+
+    /** گراف مسیریابی استان (v3.3) پس از نقشه و جستجو؛ شکستش نصب را خراب نمی‌کند. */
+    fun downloadGraph(e: ProvinceEntry, cancel: AtomicBoolean) =
+        downloadExtra(e.graphUrl, e.graphSha256, graphFile(e.id), cancel)
+
+    /** برای استان‌هایی که پیش از v3.3 نصب شده‌اند و هنوز گراف ندارند (از صفحهٔ مسیریابی صدا زده می‌شود). */
+    fun fetchMissingGraphs(done: () -> Unit) {
+        pool.execute {
+            val m = runCatching { manifest() }.getOrNull()
+            if (m != null) for (id in installed().keys) {
+                val e = m.byId(id) ?: continue
+                if (!graphFile(id).isFile) runCatching { downloadGraph(e, AtomicBoolean(false)) }
+            }
+            main.post(done)
+        }
+    }
+
+    private fun downloadExtra(url: String, sha: String, target: File, cancel: AtomicBoolean) {
+        if (url.isEmpty() || sha.isEmpty()) return
+        if (target.isFile && Sha256.matches(target, sha)) return
+        val part = File(target.path + ".part")
+        repeat(3) { attempt ->
+            if (cancel.get()) return
+            try {
+                part.delete()
+                val c = open(url, 0)
+                try { c.inputStream.use { i -> part.outputStream().use { i.copyTo(it, 64 * 1024) } } } finally { c.disconnect() }
+                if (Sha256.matches(part, sha) && (!target.exists() || target.delete()) && part.renameTo(target)) return
+            } catch (_: IOException) {
+                Thread.sleep(1500L * (attempt + 1))
+            }
+        }
+        part.delete()
+    }
 
     /** نمایهٔ جستجو (چند مگابایت) پس از نقشه؛ شکستش نصب نقشه را خراب نمی‌کند. */
     private fun downloadSearch(e: ProvinceEntry, cancel: AtomicBoolean) {

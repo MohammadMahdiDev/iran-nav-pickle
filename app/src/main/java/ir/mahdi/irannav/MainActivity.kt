@@ -27,6 +27,14 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import org.maplibre.android.geometry.LatLngBounds
+import ir.mahdi.irannav.route.Maneuver
+import ir.mahdi.irannav.route.NavEngine
+import ir.mahdi.irannav.route.RouteTracker
+import ir.mahdi.irannav.route.TravelMode
+import ir.mahdi.irannav.route.Instructions
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -212,7 +220,7 @@ class MainActivity : Activity() {
     }
     override fun onPause() { super.onPause(); mapView.onPause() }
     override fun onStop() { super.onStop(); mapView.onStop() }
-    override fun onDestroy() { runCatching { searchIndex.close() }; stopLocation(); mapView.onDestroy(); super.onDestroy() }
+    override fun onDestroy() { runCatching { searchIndex.close() }; runCatching { tts?.shutdown() }; routeExec.shutdownNow(); stopLocation(); mapView.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
 
@@ -258,6 +266,7 @@ class MainActivity : Activity() {
             pushManualPoints()
             pushUserLocation()
             pushPin()
+            pushRoute()
             positionInitialCamera()
             updateStreetAndAlerts()
         }
@@ -366,6 +375,7 @@ class MainActivity : Activity() {
             gauge.speedKmh = speedKmh.roundToInt()
             gauge.hasFix = true
             pushUserLocation()
+            if (navActive) onNavLocation(loc)
             if (drivingMode) followUser()
             updateStreetAndAlerts()
         }
@@ -375,6 +385,8 @@ class MainActivity : Activity() {
         val m = map ?: return
         val loc = lastLocation ?: return
         if (!styleLoaded) return
+        // v3.3: پس از انتخاب نتیجهٔ جستجو یا پیش‌نمایش مسیر، دوربین دنبال کاربر برنمی‌گردد تا «موقعیت من» زده شود
+        if (followSuspended) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastFollowMs < 500) return
         lastFollowMs = now
@@ -572,14 +584,17 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- offline search (v3.2)
 
-    private fun openSearch() {
+    private fun openSearch(forOrigin: Boolean = false) {
         if (searchPanel != null) return
         val p = SearchPanel(
             this, theme, searchIndex,
             runCatching { resources.getFont(R.font.vazirmatn_regular) }.getOrNull(),
             runCatching { resources.getFont(R.font.vazirmatn_bold) }.getOrNull(),
             here = { lastLocation?.let { it.latitude to it.longitude } },
-            onPick = { hit -> closeSearch(); showPlace(hit) },
+            onPick = { hit ->
+                closeSearch()
+                if (forOrigin && navDest != null) { navOrigin = hit; computeRoute(fitCamera = true) } else showPlace(hit)
+            },
             onClose = { closeSearch() }
         )
         searchPanel = p
@@ -597,6 +612,7 @@ class MainActivity : Activity() {
         when {
             searchPanel != null -> searchPanel?.dismiss()
             settingsOverlay != null -> closeSettings()
+            routeCard != null || navActive -> endNavigation()
             placeCard != null -> clearPlace()
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
@@ -615,6 +631,7 @@ class MainActivity : Activity() {
 
     private fun showPlace(h: PlaceHit) {
         pinned = h
+        followSuspended = true
         pushPin()
         if (drivingMode && !landscapeNow()) toggleDriving()
         map?.animateCamera(CameraUpdateFactory.newCameraPosition(
@@ -671,19 +688,324 @@ class MainActivity : Activity() {
         placeCard = null
         pinned = null
         pushPin()
+        if (!navActive && routeCard == null) followSuspended = false
     }
 
     private fun landscapeNow() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
-    /** تا مسیریاب داخلی (فاز D) آماده شود: برنامهٔ مسیریاب نصب‌شده با geo: باز می‌شود. */
+    // ---------------------------------------------------------------- offline routing (v3.3, فاز D)
+
+    private val navEngine by lazy { NavEngine(this) }
+    private val routeExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var plan: NavEngine.Plan? = null
+    private var tracker: RouteTracker? = null
+    private var navDest: PlaceHit? = null
+    private var navOrigin: PlaceHit? = null          // null = موقعیت فعلی
+    private var navMode = TravelMode.CAR
+    private var navActive = false
+    private var routeCard: LinearLayout? = null
+    private var navBanner: LinearLayout? = null
+    private var navBannerMain: TextView? = null
+    private var navBannerSub: TextView? = null
+    private var navInfo: TextView? = null
+    private var lastRerouteMs = 0L
+    private var routing = false
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var ttsWarned = false
+    private var graphFetchTried = false
+
+    /** v3.3: «مسیریابی به اینجا» با مسیریاب داخلی آفلاین (به‌جای geo:) */
     private fun routeTo(h: PlaceHit) {
-        val uri = android.net.Uri.parse("geo:${h.lat},${h.lon}?q=${h.lat},${h.lon}(${android.net.Uri.encode(h.title)})")
-        try {
-            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
-        } catch (_: Exception) {
-            toast("مسیریاب داخلی در نسخهٔ بعد؛ برنامهٔ مسیریابی دیگری هم نصب نیست")
+        navDest = h
+        navOrigin = null
+        placeCard?.let { overlay.removeView(it) }
+        placeCard = null
+        computeRoute(fitCamera = true)
+    }
+
+    private fun originLatLon(): Pair<Double, Double>? =
+        navOrigin?.let { it.lat to it.lon } ?: lastLocation?.let { it.latitude to it.longitude }
+
+    private fun computeRoute(fitCamera: Boolean, reroute: Boolean = false) {
+        val dest = navDest ?: return
+        val from = originLatLon()
+        if (from == null) {
+            toast("موقعیت فعلی هنوز پیدا نشده؛ مبدأ را از جستجو انتخاب کنید")
+            showRouteCard(null, "موقعیت فعلی در دسترس نیست")
+            return
+        }
+        if (routing) return
+        routing = true
+        if (!reroute) showRouteCard(null, "در حال مسیریابی…")
+        val mode = navMode
+        routeExec.execute {
+            val res = runCatching { navEngine.plan(from.first, from.second, dest.lat, dest.lon, mode) }
+                .getOrElse { Result.failure(it) }
+            runOnUiThread {
+                routing = false
+                if (navDest !== dest) return@runOnUiThread
+                res.onSuccess { p ->
+                    plan = p
+                    tracker = RouteTracker(p.route.points, p.steps)
+                    pushRoute()
+                    if (reroute) {
+                        speak("مسیر دوباره محاسبه شد")
+                        updateNavBanner(null)
+                    } else {
+                        showRouteCard(p, null)
+                        if (fitCamera) fitRoute(p)
+                    }
+                }.onFailure { e ->
+                    if (reroute) return@onFailure
+                    plan = null; tracker = null
+                    pushRoute()
+                    showRouteCard(null, e.message ?: "مسیریابی ناموفق بود")
+                    // استان‌هایی که پیش از v3.3 نصب شده‌اند گراف ندارند: یک بار دریافت و دوباره تلاش
+                    if (e is NavEngine.Failure && !graphFetchTried) { graphFetchTried = true; ProvinceStore.fetchMissingGraphs {
+                        if (navDest === dest && plan == null && navEngine.graphFiles().size > 1) computeRoute(fitCamera)
+                    } }
+                }
+            }
         }
     }
+
+    private fun pushRoute() {
+        if (!styleLoaded) return
+        val features = JSONArray()
+        plan?.let { p ->
+            val coords = JSONArray()
+            val pts = p.route.points
+            var k = 0
+            while (k < pts.size) { coords.put(JSONArray().put(pts[k + 1]).put(pts[k])); k += 2 }
+            if (coords.length() >= 2) features.put(JSONObject().put("type", "Feature")
+                .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coords))
+                .put("properties", JSONObject()))
+        }
+        style?.getSourceAs<GeoJsonSource>("route")?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", features).toString())
+    }
+
+    private fun fitRoute(p: NavEngine.Plan) {
+        val m = map ?: return
+        val pts = p.route.points
+        if (pts.size < 4) return
+        val b = LatLngBounds.Builder()
+        var k = 0
+        while (k < pts.size) { b.include(LatLng(pts[k], pts[k + 1])); k += 2 }
+        val bounds = runCatching { b.build() }.getOrNull() ?: return
+        followSuspended = true
+        val pad = dp(if (landscapeNow()) 60 else 70)
+        runCatching {
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, topInset + dp(90), pad,
+                bottomInset + dp(if (landscapeNow()) 150 else 260)), 1000)
+        }
+    }
+
+    private fun summary(p: NavEngine.Plan, remainingM: Double? = null): String {
+        val dist = remainingM ?: p.route.distanceM
+        val secs = if (remainingM == null) p.route.durationS else p.route.durationS * (remainingM / p.route.distanceM.coerceAtLeast(1.0))
+        val mins = Math.max(1, Math.round(secs / 60.0).toInt())
+        val eta = java.util.Calendar.getInstance().apply { add(java.util.Calendar.SECOND, secs.toInt()) }
+        return PersianFormat.duration(mins) + " · " + PersianFormat.distance(dist) + " · رسیدن " +
+            PersianFormat.clock(eta.get(java.util.Calendar.HOUR_OF_DAY), eta.get(java.util.Calendar.MINUTE))
+    }
+
+    private fun navButton(text: String, primary: Boolean, onClick: () -> Unit): TextView {
+        val b = TextView(this)
+        b.text = text
+        b.textSize = if (landscapeNow()) 15f else 14f
+        b.gravity = Gravity.CENTER
+        b.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        b.setTextColor(if (primary) Color.parseColor("#1A1622") else Color.parseColor(theme.uiText))
+        b.background = if (primary) roundedBg(Color.parseColor(theme.accent), 20f, Color.parseColor("#33FFFFFF"), 1f)
+        else roundedBg(Color.parseColor(theme.glass), 20f, Color.parseColor(theme.glassBorder), 1f)
+        b.setPadding(dp(12), 0, dp(12), 0)
+        b.setOnClickListener { onClick() }
+        return b
+    }
+
+    /** کارت پایین: پیش‌نمایش مسیر (مبدأ، مقصد، مسافت/زمان، خودرو/پیاده، شروع) یا نوار حین مسیریابی. */
+    private fun showRouteCard(p: NavEngine.Plan?, message: String?) {
+        routeCard?.let { overlay.removeView(it) }
+        val dest = navDest ?: return
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        card.background = roundedBg(Color.parseColor(theme.uiSurface), 22f, Color.parseColor(theme.glassBorder), 1f)
+        card.setPadding(dp(16), dp(12), dp(16), dp(12))
+        card.isClickable = true
+        fun line(text: String, size: Float, bold: Boolean, color: String): TextView {
+            val t = TextView(this)
+            t.text = text; t.textSize = size; t.maxLines = 2
+            if (bold) t.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+            t.setTextColor(Color.parseColor(color))
+            card.addView(t)
+            return t
+        }
+        if (navActive && p != null) {
+            navInfo = line(summary(p, tracker?.let { (it.totalM - it.alongM).coerceAtLeast(0.0) }), 15f, true, theme.uiText)
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(8), 0, 0)
+            row.addView(navButton("پایان مسیریابی", false) { endNavigation() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            card.addView(row)
+        } else {
+            line("به: " + dest.title, 16f, true, theme.uiText)
+            val from = line("از: " + (navOrigin?.title ?: "موقعیت فعلی") + "  (تغییر)", 13f, false, theme.accent)
+            from.setOnClickListener { openSearch(forOrigin = true) }
+            line(if (p != null) summary(p) else (message ?: ""), 14f, p != null, if (p != null) theme.uiText else theme.uiTextDim)
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(10), 0, 0)
+            if (p != null) row.addView(navButton("شروع", true) { startNavigation() }, LinearLayout.LayoutParams(0, dp(44), 1.3f))
+            val modeLp = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(8) }
+            row.addView(navButton(if (navMode == TravelMode.CAR) "خودرو ⇄ پیاده" else "پیاده ⇄ خودرو", false) {
+                navMode = if (navMode == TravelMode.CAR) TravelMode.FOOT else TravelMode.CAR
+                computeRoute(fitCamera = true)
+            }, modeLp)
+            val x = TextView(this)
+            x.text = "✕"; x.textSize = 18f; x.gravity = Gravity.CENTER
+            x.setTextColor(Color.parseColor(theme.uiText))
+            x.setOnClickListener { endNavigation() }
+            row.addView(x, LinearLayout.LayoutParams(dp(48), dp(44)))
+            card.addView(row)
+        }
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        lp.setMargins(dp(12), 0, dp(12), bottomInset + dp(if (landscapeNow()) 12 else 140))
+        if (landscapeNow()) { lp.width = dp(420); lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
+        overlay.addView(card, lp)
+        routeCard = card
+    }
+
+    private fun startNavigation() {
+        val p = plan ?: return
+        val here = lastLocation
+        if (here == null) { toast("برای راهنمایی، موقعیت فعلی لازم است"); return }
+        // مبدأ انتخابی یا دور از ابتدای مسیر: راهنمایی از موقعیت واقعی (مسیر از همین‌جا دوباره حساب می‌شود)
+        val start = p.route.start
+        val needReroute = navOrigin != null || Geo.distanceMeters(here.latitude, here.longitude, start.lat, start.lon) > 60
+        navOrigin = null
+        navActive = true
+        followSuspended = false
+        ensureTts()
+        topBar.visibility = View.GONE
+        if (!drivingMode) toggleDriving()
+        showNavBanner()
+        showRouteCard(p, null)
+        if (needReroute) computeRoute(fitCamera = false, reroute = true) else onNavLocation(here)
+        followUser()
+    }
+
+    private fun endNavigation() {
+        navActive = false
+        plan = null; tracker = null
+        navDest = null; navOrigin = null
+        pushRoute()
+        routeCard?.let { overlay.removeView(it) }
+        routeCard = null; navInfo = null
+        navBanner?.let { overlay.removeView(it) }
+        navBanner = null
+        topBar.visibility = View.VISIBLE
+        tts?.stop()
+        if (pinned != null) clearPlace()
+        followSuspended = false
+    }
+
+    private fun showNavBanner() {
+        navBanner?.let { overlay.removeView(it) }
+        val b = LinearLayout(this)
+        b.orientation = LinearLayout.VERTICAL
+        b.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        b.background = roundedBg(blend(Color.parseColor(theme.uiSurface), Color.parseColor(theme.accent), 0.18f), 22f, Color.parseColor(theme.accent), 1f)
+        b.setPadding(dp(16), dp(10), dp(16), dp(10))
+        val main = TextView(this)
+        main.textSize = if (landscapeNow()) 20f else 18f
+        main.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        main.setTextColor(Color.parseColor(theme.uiText))
+        main.maxLines = 2
+        val sub = TextView(this)
+        sub.textSize = if (landscapeNow()) 15f else 13.5f
+        sub.setTextColor(Color.parseColor(theme.accent))
+        sub.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        b.addView(sub); b.addView(main)
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
+        lp.setMargins(sideInset + dp(12), topInset + dp(10), sideInset + dp(12), 0)
+        if (landscapeNow()) { lp.width = dp(520); lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
+        overlay.addView(b, lp)
+        navBanner = b; navBannerMain = main; navBannerSub = sub
+        updateNavBanner(null)
+    }
+
+    private fun updateNavBanner(u: RouteTracker.Update?) {
+        val p = plan ?: return
+        val steps = p.steps
+        val idx = u?.nextStepIndex ?: steps.indexOfFirst { it.maneuver != Maneuver.DEPART }.coerceAtLeast(0)
+        val s = steps.getOrNull(idx) ?: return
+        navBannerMain?.text = s.text
+        val d = u?.distanceToNextM ?: (s.atM)
+        navBannerSub?.text = if (u?.offRoute == true) "خارج از مسیر — در حال مسیریابی دوباره" else Instructions.spokenDistance(d)
+        navInfo?.text = summary(p, u?.remainingM)
+    }
+
+    private fun onNavLocation(loc: Location) {
+        val t = tracker ?: return
+        val u = t.onLocation(loc.latitude, loc.longitude)
+        updateNavBanner(u)
+        u.speak?.let { speak(it) }
+        if (u.arrived) {
+            speak("به مقصد رسیدید")
+            toast("به مقصد رسیدید")
+            endNavigation()
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (u.offRoute && now - lastRerouteMs > 8000) {
+            lastRerouteMs = now
+            computeRoute(fitCamera = false, reroute = true)
+        }
+    }
+
+    private fun ensureTts() {
+        if (tts != null) return
+        tts = TextToSpeech(applicationContext) { status ->
+            val t = tts ?: return@TextToSpeech
+            if (status == TextToSpeech.SUCCESS) {
+                val r = t.setLanguage(Locale("fa", "IR"))
+                ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            if (!ttsReady && !ttsWarned) {
+                ttsWarned = true
+                runOnUiThread { toast("صدای فارسی روی این دستگاه نصب نیست؛ دستورها فقط نوشته می‌شوند") }
+            }
+        }
+    }
+
+    private fun speak(text: String) {
+        if (!ttsReady) return
+        runCatching { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav") }
+    }
+
+    // ---------------------------------------------------------------- دکمهٔ موقعیت من (v3.3)
+
+    private var followSuspended = false
+    private lateinit var myLocButton: FrameLayout
+
+    /** نمای دوبعدی از بالا روی موقعیت فعلی؛ در افقی (همیشه رانندگی) دنبال‌کردن دوباره روشن می‌شود. */
+    private fun showMyLocation() {
+        val m = map ?: return
+        val loc = lastLocation
+        if (loc == null) { toast("موقعیت هنوز پیدا نشده"); return }
+        followSuspended = false
+        if (landscapeNow() || navActive) { lastFollowMs = 0L; followUser(); return }
+        if (drivingMode) {
+            drivingMode = false
+            prefs.edit().putBoolean("driving_mode_port", false).apply()
+            applyDrivingUi()
+        }
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(LatLng(loc.latitude, loc.longitude)).zoom(16.0).tilt(0.0).bearing(0.0).build()), 900)
+    }
+
 
     // ---------------------------------------------------------------- settings panel
 
@@ -986,6 +1308,15 @@ class MainActivity : Activity() {
         recordWrap.addView(recLabel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(5) })
         overlay.addView(recordWrap)
 
+        // —— موقعیت من (v3.3): نمای دوبعدی روی موقعیت فعلی
+        myLocButton = FrameLayout(this)
+        val myIcon = tintedIcon(R.drawable.ic_my_location, Color.parseColor(theme.accent), 24)
+        myLocButton.addView(myIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        myLocButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
+        myLocButton.contentDescription = "موقعیت من"
+        myLocButton.setOnClickListener { showMyLocation() }
+        overlay.addView(myLocButton)
+
         // —— اعتبار داده
         attribution = TextView(this)
         attribution.text = "© OpenStreetMap"
@@ -1138,6 +1469,11 @@ class MainActivity : Activity() {
                 marginStart = sideInset + dp(24)
             }
             (recordWrap.getChildAt(1) as TextView).textSize = 12f
+            myLocButton.layoutParams = FrameLayout.LayoutParams(dp(58), dp(58)).apply {
+                gravity = Gravity.BOTTOM or Gravity.START
+                bottomMargin = bottomInset + dp(198)
+                marginStart = sideInset + dp(22)
+            }
             attribution.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 bottomMargin = bottomInset + dp(2)
@@ -1167,6 +1503,11 @@ class MainActivity : Activity() {
                 marginStart = side
             }
             (recordWrap.getChildAt(1) as TextView).textSize = 10.5f
+            myLocButton.layoutParams = FrameLayout.LayoutParams(dp(50), dp(50)).apply {
+                gravity = Gravity.BOTTOM or Gravity.START
+                bottomMargin = bottomInset + dp(122)
+                marginStart = side + dp(4)
+            }
             attribution.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 bottomMargin = bottomInset + dp(2)

@@ -20,3 +20,4 @@ packages/
 # گلیف‌پک PBF در CI با tools/build_glyphs.py ساخته می‌شود (v2 نسخهٔ وارونه را کامیت کرده بود)
 app/src/main/assets/glyphs/
 out/
+app/src/main/assets/maps/tehran.graph

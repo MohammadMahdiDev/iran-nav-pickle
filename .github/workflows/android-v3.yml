@@ -64,7 +64,7 @@ jobs:
       # ---------------------------------------------------------------- MBTiles برداری تهران
       - name: mbtiles cache key
         id: mbkey
-        run: echo "key=mbtiles-v3-$(echo "$BBOX-$MINZ-$MAXZ" | sha1sum | cut -c1-12)-${{ hashFiles('tools/build_mbtiles.py', 'tools/build_search.py') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=mbtiles-v3-$(echo "$BBOX-$MINZ-$MAXZ" | sha1sum | cut -c1-12)-${{ hashFiles('tools/build_mbtiles.py', 'tools/build_search.py', 'tools/build_graph.py') }}" >> "$GITHUB_OUTPUT"
 
       - name: Cache mbtiles
         id: mbcache
@@ -73,6 +73,7 @@ jobs:
           path: |
             out/tehran.mbtiles
             out/tehran-search.sqlite
+            out/tehran.graph
           key: ${{ steps.mbkey.outputs.key }}
 
       - name: Build Tehran mbtiles from OSM (Geofabrik, ODbL)
@@ -87,11 +88,15 @@ jobs:
           python3 tools/build_mbtiles.py --pbf .work/tehran.osm.pbf --bbox "$BBOX" --out out/tehran.mbtiles \
             --minzoom "$MINZ" --maxzoom "$MAXZ" --name "تهران — مرکز تا شرق"
           python3 tools/build_search.py --pbf .work/tehran.osm.pbf --bbox "$BBOX" --out out/tehran-search.sqlite
+          python3 tools/build_graph.py --pbf .work/tehran.osm.pbf --bbox "$BBOX" --out out/tehran.graph
 
       - name: Install mbtiles + coverage report
         run: |
           cp out/tehran.mbtiles app/src/main/assets/maps/tehran-sample.mbtiles
           cp out/tehran-search.sqlite app/src/main/assets/maps/tehran-search.sqlite
+          cp out/tehran.graph app/src/main/assets/maps/tehran.graph
+          # گراف مسیریابی: قالب + مسیر خودرو میدان انقلاب → میدان امام حسین (Dijkstra مستقل از کد Kotlin)
+          python3 tools/check_graph.py out/tehran.graph --route 35.7009,51.3917,35.7017,51.4452 --min-km 4.5 --max-km 9 | tee out/checks/graph-tehran.txt
           python3 -c "import sqlite3;c=sqlite3.connect('out/tehran-search.sqlite');print('tehran search rows',c.execute('select count(*) from place').fetchone()[0],'ولی عصر ->',c.execute(\"select count(*) from place_fts where norm match 'ولی* عصر*'\").fetchone()[0])" | tee out/checks/search-tehran.txt
           python3 tools/check_mbtiles.py app/src/main/assets/maps/tehran-sample.mbtiles | tee out/checks/mbtiles-coverage.txt
 
@@ -129,6 +134,14 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
+          # خروجی تست مسیر واقعی تهران (زمان A* و دستورهای فارسی) برای آرتیفکت checks
+          python3 - <<'PY' | tee out/checks/route-test.txt || true
+          import glob, re
+          for f in glob.glob("app/build/test-results/testDebugUnitTest/*RouterTest*.xml"):
+              t = open(f, encoding="utf-8").read()
+              m = re.search(r"<system-out><!\[CDATA\[(.*?)\]\]></system-out>", t, re.S)
+              print(m.group(1) if m else "no output")
+          PY
 
       - name: Collect APKs
         run: |
