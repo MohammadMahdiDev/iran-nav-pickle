@@ -31,6 +31,7 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 import org.maplibre.android.geometry.LatLngBounds
 import ir.mahdi.irannav.route.Maneuver
+import ir.mahdi.irannav.nav.NavService
 import ir.mahdi.irannav.route.NavEngine
 import ir.mahdi.irannav.route.RouteTracker
 import ir.mahdi.irannav.route.SpeechCue
@@ -233,13 +234,48 @@ class MainActivity : Activity() {
     }
     override fun onPause() { super.onPause(); mapView.onPause() }
     override fun onStop() { super.onStop(); mapView.onStop() }
-    override fun onDestroy() { runCatching { searchIndex.close() }; runCatching { voice.release() }; runCatching { tts?.shutdown() }; routeExec.shutdownNow(); stopLocation(); mapView.onDestroy(); super.onDestroy() }
+    override fun onDestroy() { if (isFinishing) { NavService.stop(this); NavCarry.clear() }; runCatching { searchIndex.close() }; runCatching { voice.release() }; runCatching { tts?.shutdown() }; routeExec.shutdownNow(); stopLocation(); mapView.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // v3.9.0: مسیریابی جاری با چرخش صفحه بسته نمی‌شود؛ وضعیت در حافظهٔ فرایند می‌ماند و پس از recreate ادامه می‌یابد
+        if (navActive && plan != null && navDest != null) {
+            NavCarry.dest = navDest; NavCarry.mode = navMode; NavCarry.plan = plan; NavCarry.tracker = tracker
+        }
         recreate()
+    }
+
+    /** v3.9.0: نگه‌دارندهٔ مسیریابی بین دو نمونهٔ Activity (فقط برای recreate چرخش) */
+    private object NavCarry {
+        var dest: PlaceHit? = null
+        var mode: TravelMode = TravelMode.CAR
+        var plan: NavEngine.Plan? = null
+        var tracker: RouteTracker? = null
+        fun clear() { dest = null; plan = null; tracker = null }
+    }
+
+    /** v3.9.0: ادامهٔ مسیریابی پس از چرخش، بدون اعلام صوتی دوباره و بدون مسیریابی از نو */
+    private fun resumeCarriedNavigation() {
+        val d = NavCarry.dest ?: return
+        val p = NavCarry.plan ?: run { NavCarry.clear(); return }
+        navDest = d; navMode = NavCarry.mode
+        plan = p; plans = listOf(p)
+        tracker = NavCarry.tracker ?: RouteTracker(p.route.points, p.steps, destLat = d.lat, destLon = d.lon)
+        NavCarry.clear()
+        navActive = true
+        followSuspended = false
+        ensureTts()
+        topBar.visibility = View.GONE
+        if (!drivingMode) toggleDriving()
+        showNavBanner()
+        showRouteCard(p, null)
+        updateGaugeVisibility()
+        pushRoute()
+        NavService.start(this, "به: " + d.title)
+        lastLocation?.let { onNavLocation(it) }
+        followUser()
     }
 
     private fun hasLocationPermission(): Boolean =
@@ -282,6 +318,7 @@ class MainActivity : Activity() {
             pushRoute()
             positionInitialCamera()
             updateStreetAndAlerts()
+            if (NavCarry.dest != null) resumeCarriedNavigation()
         }
     }
 
@@ -1120,12 +1157,21 @@ class MainActivity : Activity() {
         showRouteCard(p, null)
         updateGaugeVisibility()
         pushRoute()
+        // v3.9.0: سرویس پیش‌زمینه تا راهنما با صفحهٔ خاموش ادامه یابد (اعلان در اندروید ۱۳+ با اجازه)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            && !prefs.getBoolean("notif_asked", false)) {
+            prefs.edit().putBoolean("notif_asked", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 43)
+        }
+        NavService.start(this, "به: " + (navDest?.title ?: ""))
         if (needReroute) computeRoute(fitCamera = false, reroute = true) else onNavLocation(here)
         followUser()
     }
 
     private fun endNavigation(stopVoice: Boolean = true) {
         navActive = false
+        NavService.stop(this)
+        NavCarry.clear()
         plan = null; tracker = null; plans = emptyList()
         navDest = null; navOrigin = null
         pushRoute()

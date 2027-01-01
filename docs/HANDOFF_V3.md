@@ -103,7 +103,13 @@
 ## v3.8.0 (30800 / 3.8.0)
 38. «مسیرهای دیگر» حین مسیریابی (طرح C): `showNavAlternatives()` با `navEngine.plan(..., alternatives = true)` از `lastLocation` روی `routeExec` → `plans`، `navAlts = true`، جایگزین‌ها روی `route-alt` (pushRoute: `!navActive || navAlts`)، `fitRoute`؛ کارت پایین چیپ هر مسیر (زمان + «از …») و «ادامهٔ همین مسیر». `chooseNavAlternative(q)`: plan و RouteTracker تازه، بنر، دنبال‌کردن کاربر. بازمسیریابی خودکار حالت انتخاب را می‌بندد. دکمهٔ «نمای کلی مسیر» v3.7.0 جای خود را به «مسیرهای دیگر» داد. روی گوشی تست نشده.
 
+## v3.9.0 (30900 / 3.9.0)
+39. **سرویس پیش‌زمینه:** `nav/NavService.kt` (foregroundServiceType=location، کانال `nav` با IMPORTANCE_LOW، اعلان ثابت؛ خودش موقعیت نمی‌گیرد). `startNavigation` و `resumeCarriedNavigation` → `NavService.start`؛ `endNavigation` و `onDestroy` با `isFinishing` → `stop`. مانیفست: FOREGROUND_SERVICE، FOREGROUND_SERVICE_LOCATION، POST_NOTIFICATIONS (یک بار با pref `notif_asked`، requestCode 43). شنوندهٔ LocationManager در Activity می‌ماند (stopLocation فقط در onDestroy).
+    - **چرخش:** `onConfigurationChanged` پیش از `recreate()` مقصد، حالت، plan و tracker را در `NavCarry` (شیء درون فرایند) می‌گذارد؛ پس از بارگذاری استایل `resumeCarriedNavigation()` بدون اعلام صوتی و بدون مسیریابی دوباره ادامه می‌دهد.
+    - انجام‌نشده: مسیر بین استان‌ها (گراف سراسری راه‌های اصلی) و راهنمای لاین (turn:lanes از OSM در گراف) — هر دو تغییر CI ساخت گراف می‌خواهند. روی گوشی تست نشده.
+
 ## آخرین وضعیت
+- v3.9.0: سرویس پیش‌زمینهٔ مسیریابی و حفظ مسیریابی با چرخش (بخش ۳۹). روی گوشی تست نشده.
 - v3.8.0: «مسیرهای دیگر» حین مسیریابی (بخش ۳۸). روی گوشی تست نشده.
 - v3.7.1: هالهٔ مسیر شب شیشه‌ای، اصلاح لبهٔ مسیر شب، دکمهٔ صدای طلایی (بخش ۳۷). روی گوشی تست نشده.
 - v3.7.0: طرح گرافیکی «فیروزه و زر» (روز) + «شب شیشه‌ای» (شب)، چیپ «سپس»، تابلوی محدودیت سرعت (بخش ۳۶). روی گوشی تست نشده.
