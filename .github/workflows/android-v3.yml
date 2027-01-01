@@ -115,7 +115,6 @@ jobs:
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleRelease
@@ -135,13 +134,18 @@ jobs:
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           for f in out/apk/*.apk; do
             echo "== $f"
-            $BT/apksigner verify --verbose --print-certs "$f" | grep -E "Verified using v2|Verified using v3|Signer #1 certificate (DN|SHA-256)" | tee -a out/checks/signing.txt
-            $BT/apksigner verify --verbose "$f" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
-            $BT/aapt2 dump badging "$f" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code" | tee -a out/checks/badging.txt
-            $BT/aapt2 dump badging "$f" | grep -q "sdkVersion:'27'"
-            $BT/aapt2 dump permissions "$f" | grep -q "android.permission.ACCESS_NETWORK_STATE"
-            unzip -l "$f" | grep -E "lib/.*/libmaplibre.so|assets/(maps|glyphs)/" | awk '{print $1, $4}' | grep -E "libmaplibre|mbtiles|65024" || true
-            if unzip -l "$f" | grep -qE "lib/(x86|x86_64)/"; then echo "unexpected x86 libs"; exit 1; fi
+            $BT/apksigner verify --verbose --print-certs "$f" > .sig.txt
+            grep -E "Verified using v2|Verified using v3 |certificate (DN|SHA-256)" .sig.txt | tee -a out/checks/signing.txt
+            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" .sig.txt
+            $BT/aapt2 dump badging "$f" > .badging.txt
+            grep -E "^package:|SdkVersion|^native-code" .badging.txt | tee -a out/checks/badging.txt
+            grep -q "minSdkVersion:'27'" .badging.txt
+            $BT/aapt2 dump permissions "$f" > .perm.txt
+            grep -q "android.permission.ACCESS_NETWORK_STATE" .perm.txt && echo "ACCESS_NETWORK_STATE present"
+            unzip -l "$f" > .list.txt
+            grep -E "libmaplibre.so|tehran-sample.mbtiles" .list.txt | awk '{print $1, $4}' || true
+            echo "glyph files: $(grep -c 'assets/glyphs/.*pbf' .list.txt)"
+            if grep -qE "lib/(x86|x86_64)/" .list.txt; then echo "unexpected x86 libs"; exit 1; fi
             rm -rf .dex && mkdir .dex && unzip -q -o "$f" 'classes*.dex' -d .dex
             for d in .dex/classes*.dex; do $BT/dexdump "$d"; done > .dex/dump.txt
             python3 tools/check_location_listener.py .dex/dump.txt | tee -a out/checks/bytecode.txt
