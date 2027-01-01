@@ -178,7 +178,8 @@ class MainActivity : Activity() {
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         // v3: نمایش افقی (مانیتور خودرو ۱۰۲۴×۶۰۰) همیشه با حالت رانندگی سه‌بعدی شروع می‌شود؛
         // در گوشی عمودی مرور عادی دوبعدی از بالا (tilt=0) پیش‌فرض است و انتخاب کاربر حفظ می‌شود.
-        drivingMode = if (landscape) true else prefs.getBoolean("driving_mode_port", false)
+        // v3.6.2: گوشی عمودی همیشه با نمای عادی (بدون سرعت‌سنج) باز می‌شود؛ افقی (مانیتور خودرو) = رانندگی
+        drivingMode = landscape
         assets = MapAssets(this)
         mapInfo = assets.ensureInstalled()
         ProvinceStore.init(this)
@@ -1028,22 +1029,27 @@ class MainActivity : Activity() {
         b.orientation = LinearLayout.VERTICAL
         b.layoutDirection = View.LAYOUT_DIRECTION_RTL
         // v3.6.0: بنر تازه — آیکن بزرگ مانور (Canvas) + فاصلهٔ درشت + متن دستور (همان s.text) + دکمهٔ صدا
-        styleCard(b, 26f)
+        // v3.6.2: بنر با گرادیان رنگ تأکید (مثل تابلوی راهنما)، متن روی تأکید، سایهٔ درشت
+        val acc = Color.parseColor(theme.accent)
+        val onAcc = Color.parseColor(theme.onAccent)
+        b.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(acc, blend(acc, Color.BLACK, 0.28f))).apply {
+            cornerRadius = dp(26).toFloat() }
+        b.elevation = dp(14).toFloat()
         b.setPadding(dp(14), dp(12), dp(14), dp(12))
         val land = landscapeNow()
         val icon = ManeuverIconView(this)
-        icon.bg = Color.parseColor(theme.accent)
-        icon.fg = Color.parseColor(theme.onAccent)
+        icon.bg = Color.argb(46, Color.red(onAcc), Color.green(onAcc), Color.blue(onAcc))
+        icon.fg = onAcc
         icon.contentDescription = "نماد مانور بعدی"
         val main = TextView(this)
         main.textSize = if (land) 18f else 16f
         main.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        main.setTextColor(Color.parseColor(theme.uiText))
+        main.setTextColor(onAcc)
         main.maxLines = 2
-        main.setTextColor(Color.parseColor(theme.uiText))
+        main.alpha = 0.92f
         val sub = TextView(this)
         sub.textSize = if (land) 30f else 26f
-        sub.setTextColor(Color.parseColor(theme.uiText))
+        sub.setTextColor(onAcc)
         sub.setTypeface(resources.getFont(R.font.vazirmatn_bold))
         sub.maxLines = 1
         sub.includeFontPadding = false
@@ -1051,7 +1057,7 @@ class MainActivity : Activity() {
         val mute = TextView(this)
         mute.gravity = Gravity.CENTER
         mute.textSize = 18f
-        mute.background = roundedBg(Color.parseColor(theme.glass), 24f, Color.parseColor(theme.divider), 1f)
+        mute.background = roundedBg(Color.argb(46, Color.red(onAcc), Color.green(onAcc), Color.blue(onAcc)), 24f, 0, 0f)
         mute.setOnClickListener { toggleMute() }
         navMuteButton = mute
         refreshMuteButton()
@@ -1670,8 +1676,9 @@ class MainActivity : Activity() {
         alertText.setTextColor(Color.parseColor(theme.uiText))
         gauge.accent = Color.parseColor(theme.accent)
         gauge.danger = Color.parseColor(theme.danger)
-        gauge.glass = Color.parseColor(theme.glass)
-        gauge.glassBorder = Color.parseColor(theme.glassBorder)
+        gauge.glass = Color.parseColor(theme.card)
+        gauge.glassBorder = Color.parseColor(theme.divider)
+        gauge.elevation = dp(8).toFloat()
         gauge.textColor = Color.parseColor(theme.uiText)
         gauge.textDim = Color.parseColor(theme.uiTextDim)
         gauge.invalidate()

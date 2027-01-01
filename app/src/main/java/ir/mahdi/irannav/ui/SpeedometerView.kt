@@ -50,6 +50,17 @@ class SpeedometerView(context: Context) : View(context) {
     }
     private val rect = RectF()
 
+    init {
+        // v3.6.2: سایهٔ گرد زیر سرعت‌سنج (elevation از MainActivity)
+        outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                val s = min(view.width, view.height); val l = (view.width - s) / 2; val t = (view.height - s) / 2
+                val p = dp(3f).toInt()
+                outline.setOval(l + p, t + p, l + s - p, t + s - p)
+            }
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -87,16 +98,22 @@ class SpeedometerView(context: Context) : View(context) {
 
         // مسیر خاکستری کمان
         strokePaint.strokeCap = Paint.Cap.ROUND
-        strokePaint.strokeWidth = dp(5.2f)
-        strokePaint.color = Color.argb(52, Color.red(accent), Color.green(accent), Color.blue(accent))
+        strokePaint.strokeWidth = dp(7.5f)   // v3.6.2: کمان ضخیم‌تر
+        strokePaint.color = Color.argb(40, Color.red(textColor), Color.green(textColor), Color.blue(textColor))
         canvas.drawArc(rect, start, 270f, false, strokePaint)
 
         // کمان پیشرفت
         val overLimit = limitKmh > 0 && speedKmh > limitKmh + 4
         val frac = (speedKmh / 170f).coerceIn(0f, 1f)
         if (frac > 0.005f) {
-            strokePaint.color = if (overLimit) danger else accent
+            // v3.6.2: گرادیان از رنگ روشن‌تر تأکید به خود تأکید
+            val c1 = if (overLimit) danger else accent
+            val light = Color.rgb((Color.red(c1) + 255) / 2, (Color.green(c1) + 255) / 2, (Color.blue(c1) + 255) / 2)
+            strokePaint.shader = android.graphics.SweepGradient(cx, cy, intArrayOf(light, c1, c1, light),
+                floatArrayOf(0f, 0.375f, 0.99f, 1f)).apply {
+                    val m = android.graphics.Matrix(); m.setRotate(start - 90f, cx, cy); setLocalMatrix(m) }
             canvas.drawArc(rect, start, 270f * frac, false, strokePaint)
+            strokePaint.shader = null
         }
 
         // کپشن بالا
