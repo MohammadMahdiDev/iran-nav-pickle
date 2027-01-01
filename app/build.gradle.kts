@@ -11,8 +11,8 @@ android {
         applicationId = "ir.mahdi.irannav"
         minSdk = 27
         targetSdk = 34
-        versionCode = 30300
-        versionName = "3.3.0"
+        versionCode = 30400
+        versionName = "3.4.0"
         vectorDrawables { useSupportLibrary = false }
     }
 

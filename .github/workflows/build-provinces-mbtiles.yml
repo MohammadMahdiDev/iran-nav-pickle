@@ -6,7 +6,7 @@ on:
   # workflow_dispatch برای فایل‌هایی که روی شاخهٔ پیش‌فرض نیستند ثبت نمی‌شود؛ پس push روی همین فایل هم اجرا را آغاز می‌کند (با مقادیر پیش‌فرض)
   push:
     branches: [v3-maplibre]
-    paths: [".github/workflows/build-provinces-mbtiles.yml"]
+    paths: [".github/workflows/build-provinces-mbtiles.yml", "tools/build_mbtiles.py"]
   workflow_dispatch:
     inputs:
       province:

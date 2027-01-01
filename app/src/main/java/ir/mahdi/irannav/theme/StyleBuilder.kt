@@ -144,7 +144,7 @@ object StyleBuilder {
             "type" to "geojson",
             "data" to obj("type" to "FeatureCollection", "features" to JSONArray())
         ))
-        for (gid in listOf("pin", "route")) sources.put(gid, obj(
+        for (gid in listOf("pin", "route", "route-alt")) sources.put(gid, obj(
             "type" to "geojson",
             "data" to obj("type" to "FeatureCollection", "features" to JSONArray())
         ))
@@ -415,7 +415,7 @@ object StyleBuilder {
 
         layers.put(obj(
             "id" to "poi-icon", "type" to "symbol", "source" to "base", "source-layer" to "poi",
-            "minzoom" to 15,
+            "minzoom" to 14.5,
             "filter" to ja("!=", ja("get", "class"), "shop"),
             "layout" to obj(
                 "icon-image" to poiMatch,
@@ -441,7 +441,7 @@ object StyleBuilder {
 
         layers.put(obj(
             "id" to "poi-label", "type" to "symbol", "source" to "base", "source-layer" to "poi",
-            "minzoom" to 16,
+            "minzoom" to 15.5,
             "filter" to ja("all", ja("has", "name"), classFilter(POI_LABELED)),
             "layout" to obj(
                 "text-field" to ja("get", "name"),
@@ -461,6 +461,21 @@ object StyleBuilder {
                 "text-halo-blur" to 0.5,
                 "text-opacity" to 0.93
             )
+        ))
+
+        // ---------- v3.3: پلاک ساختمان‌ها (z17+)
+        layers.put(obj(
+            "id" to "housenumber", "type" to "symbol", "source" to "base", "source-layer" to "housenumber",
+            "minzoom" to 17,
+            "layout" to obj(
+                "text-field" to ja("get", "n"),
+                "text-font" to ja(FONT_REGULAR),
+                "text-size" to zoomStops(listOf(17 to 9.5, 19 to 11.5)),
+                "text-padding" to 2,
+                "text-allow-overlap" to false
+            ),
+            "paint" to obj("text-color" to theme.poiLabel, "text-halo-color" to theme.poiHalo,
+                "text-halo-width" to 1.2, "text-opacity" to 0.7)
         ))
 
         // ---------- دست‌انداز و دوربین سرعت
@@ -489,6 +504,13 @@ object StyleBuilder {
         ))
 
         // ---------- مسیر و پین مقصد (جستجو/مسیریابی آفلاین)
+        // v3.3: مسیرهای جایگزین (کم‌رنگ، زیر مسیر اصلی؛ لمس ← انتخاب)
+        layers.put(obj(
+            "id" to "route-alt-line", "type" to "line", "source" to "route-alt",
+            "layout" to obj("line-cap" to "round", "line-join" to "round"),
+            "paint" to obj("line-color" to theme.uiTextDim, "line-opacity" to 0.75,
+                "line-width" to zoomStops(listOf(8 to 2.5, 14 to 6, 18 to 12)))
+        ))
         layers.put(obj(
             "id" to "route-casing", "type" to "line", "source" to "route",
             "layout" to obj("line-cap" to "round", "line-join" to "round"),

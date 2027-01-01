@@ -167,5 +167,10 @@ class RouterTest {
         assertTrue(steps.size >= 2)
         val walk = tr.route(35.7009, 51.3917, 35.7017, 51.4452, TravelMode.FOOT)
         assertNotNull(walk)
+        // مسیرهای پیشنهادی: اصلی + جایگزین‌های متفاوت و نه خیلی کندتر
+        val alts = tr.alternatives(35.7009, 51.3917, 35.7017, 51.4452, TravelMode.CAR)
+        alts.forEach { println("  alt ${it.distanceM.toInt()} m ${(it.durationS / 60).toInt()} min") }
+        assertTrue(alts.size >= 2)
+        assertTrue(alts.all { it.durationS <= alts[0].durationS * 1.5 + 1 })
     }
 }

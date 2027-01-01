@@ -37,7 +37,11 @@ class SearchPanel(
     private val fontBold: Typeface?,
     private val here: () -> Pair<Double, Double>?,
     private val onPick: (PlaceHit) -> Unit,
-    private val onClose: () -> Unit
+    private val onClose: () -> Unit,
+    /** v3.3: تاریخچهٔ جستجو (وقتی کادر خالی است نمایش داده می‌شود) */
+    private var history: List<PlaceHit> = emptyList(),
+    private val onClearHistory: () -> Unit = {},
+    hint: String = "جستجوی مکان، خیابان، محله…"
 ) : FrameLayout(context) {
     private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -65,7 +69,7 @@ class SearchPanel(
             cornerRadius = dp(24).toFloat(); setColor(c(theme.uiSurface)); setStroke(dp(1), c(theme.glassBorder))
         }
         bar.setPadding(dp(16), 0, dp(6), 0)
-        input.hint = "جستجوی مکان، خیابان، محله…"
+        input.hint = hint
         input.setHintTextColor(c(theme.uiTextDim))
         input.setTextColor(c(theme.uiText))
         input.textSize = 16f
@@ -97,6 +101,12 @@ class SearchPanel(
         status.setPadding(dp(8), dp(10), dp(8), dp(4))
         status.text = "نام مکان را بنویسید (آفلاین، از نقشه‌های نصب‌شده)"
         col.addView(status)
+        status.setOnLongClickListener {
+            if (input.text.isBlank() && history.isNotEmpty()) {
+                history = emptyList(); onClearHistory(); showHistory()
+            }
+            true
+        }
 
         val list = ListView(context)
         list.adapter = adapter
@@ -105,6 +115,17 @@ class SearchPanel(
         list.setOnItemClickListener { _, _, pos, _ -> results.getOrNull(pos)?.let { hideKeyboard(); onPick(it) } }
         col.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        showHistory()
+    }
+
+    private fun showHistory() {
+        results.clear()
+        val loc = here()
+        for (h in history) results += h.copy(distanceM = if (loc != null)
+            ir.mahdi.irannav.core.Geo.distanceMeters(loc.first, loc.second, h.lat, h.lon) else -1.0)
+        adapter.notifyDataSetChanged()
+        status.text = if (history.isEmpty()) "نام مکان را بنویسید (آفلاین، از نقشه‌های نصب‌شده)"
+        else "جستجوهای اخیر (برای پاک کردن، اینجا را نگه دارید)"
     }
 
     fun focus() {
@@ -126,7 +147,7 @@ class SearchPanel(
     private val pending = Runnable { runQuery(input.text.toString()) }
     private fun schedule(q: String) {
         ui.removeCallbacks(pending)
-        if (q.isBlank()) { generation++; results.clear(); adapter.notifyDataSetChanged(); return }
+        if (q.isBlank()) { generation++; showHistory(); return }
         ui.postDelayed(pending, 260)
     }
 

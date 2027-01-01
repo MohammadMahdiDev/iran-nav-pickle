@@ -84,7 +84,35 @@ class Router(val g: RoadGraph) {
         return route(a, z, mode)
     }
 
-    fun route(a: Snap, z: Snap, mode: TravelMode): RouteResult? {
+    /**
+     * مسیر بهینه و تا [max]−۱ جایگزین با روش جریمه: قطعه‌های مسیرهای یافته‌شده ×۱٫۶ گران می‌شوند و
+     * جست‌وجو تکرار می‌شود؛ جایگزین پذیرفته می‌شود اگر کمتر از ۶۵٪ طولش با مسیرهای قبلی مشترک باشد و
+     * زمانش حداکثر ۱٫۵ برابر بهترین باشد.
+     */
+    fun alternatives(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, mode: TravelMode, max: Int = 3): List<RouteResult> {
+        val a = snap(fromLat, fromLon, mode) ?: return emptyList()
+        val z = snap(toLat, toLon, mode) ?: return emptyList()
+        val best = route(a, z, mode) ?: return emptyList()
+        val out = arrayListOf(best)
+        val pen = HashMap<Int, Float>()
+        var last = best
+        for (iter in 0 until max + 2) {
+            if (out.size >= max) break
+            for (pc in last.pieces) pen[pc.seg] = (pen[pc.seg] ?: 1f) * 1.6f
+            val r = route(a, z, mode, pen) ?: break
+            last = r
+            if (r.durationS > best.durationS * 1.5) continue
+            val segsR = r.pieces.associate { it.seg to it.lengthM }
+            val ok = out.all { o ->
+                val shared = o.pieces.sumOf { pc -> if (segsR.containsKey(pc.seg)) minOf(pc.lengthM, segsR[pc.seg]!!) else 0.0 }
+                shared / r.distanceM.coerceAtLeast(1.0) < 0.65
+            }
+            if (ok) out += r
+        }
+        return out
+    }
+
+    fun route(a: Snap, z: Snap, mode: TravelMode, penalty: Map<Int, Float>? = null): RouteResult? {
         val n = g.nodeCount
         val car = mode == TravelMode.CAR
         val vmax = if (car) MAX_CAR_MS else FOOT_MS
@@ -100,6 +128,8 @@ class Router(val g: RoadGraph) {
         val va = speedMs(a.seg, mode); val vz = speedMs(z.seg, mode)
         val aFwd = true; val aBack = !car || !g.segOneway(a.seg)
         val zFwd = true; val zBack = !car || !g.segOneway(z.seg)
+        // مقصد روی یک‌طرفهٔ خلاف جهت و نزدیک سرِ «to»: توقف در همان تقاطع (به‌جای دور زدن بلوک)
+        val zStopAtTo = car && g.segOneway(z.seg) && zLen - zAlong <= STOP_NEAR_M
 
         fun h(node: Int) = (Geo2.dist(g.nodeLat(node), g.nodeLon(node), tLat, tLon) / vmax).toFloat()
         fun push(node: Int, cost: Float, par: Int) {
@@ -129,6 +159,7 @@ class Router(val g: RoadGraph) {
             val gu = gs[u].toDouble()
             if (u == goalFrom && zFwd && gu + zAlong / vz < bestCost) { bestCost = gu + zAlong / vz; bestEnd = END_VIA_FROM }
             if (u == goalTo && zBack && gu + (zLen - zAlong) / vz < bestCost) { bestCost = gu + (zLen - zAlong) / vz; bestEnd = END_VIA_TO }
+            if (u == goalTo && zStopAtTo && gu + STOP_PENALTY_S < bestCost) { bestCost = gu + STOP_PENALTY_S; bestEnd = END_AT_TO }
             for (e in g.adjStart(u) until g.adjEnd(u)) {
                 val p = g.adjPacked(e)
                 if (car && p and RoadGraph.PACK_CAR == 0) continue
@@ -136,7 +167,9 @@ class Router(val g: RoadGraph) {
                 val s = p and RoadGraph.PACK_SEG
                 val v = g.adjTarget(e)
                 if (closed[v]) continue
-                push(v, (gu + g.segLength(s) / speedMs(s, mode)).toFloat(), e)
+                var c = g.segLength(s) / speedMs(s, mode) + (if (car) NODE_PENALTY_S else 0.0)
+                if (penalty != null) penalty[s]?.let { c *= it }
+                push(v, (gu + c).toFloat(), e)
             }
         }
         if (bestEnd == NONE) return null
@@ -161,7 +194,7 @@ class Router(val g: RoadGraph) {
         if (end == SAME_SEG) {
             piece(a.seg, aAlong, zAlong, -1)
         } else {
-            val endNode = if (end == END_VIA_FROM) g.segFrom(z.seg) else g.segTo(z.seg)
+            val endNode = if (end == END_VIA_FROM) g.segFrom(z.seg) else g.segTo(z.seg)   // VIA_TO و AT_TO
             val chain = ArrayList<Int>()     // یال‌ها از انتها به ابتدا
             var v = endNode
             var first = parent[v]
@@ -180,7 +213,11 @@ class Router(val g: RoadGraph) {
                 val L = g.segLength(s)
                 if (p and RoadGraph.PACK_REV != 0) piece(s, L, 0.0, g.segFrom(s)) else piece(s, 0.0, L, g.segTo(s))
             }
-            if (end == END_VIA_FROM) piece(z.seg, 0.0, zAlong, -1) else piece(z.seg, zLen, zAlong, -1)
+            when (end) {
+                END_VIA_FROM -> piece(z.seg, 0.0, zAlong, -1)
+                END_VIA_TO -> piece(z.seg, zLen, zAlong, -1)
+                else -> {}   // END_AT_TO: مسیر در تقاطعِ نزدیک مقصد تمام می‌شود
+            }
         }
         val clean = pieces.filter { it.lengthM > 0.05 || pieces.size == 1 }
         val pts = ArrayList<Double>()
@@ -193,19 +230,26 @@ class Router(val g: RoadGraph) {
                 k += 2
             }
         }
-        return RouteResult(mode, pts.toDoubleArray(), clean.sumOf { it.lengthM }, cost, clean, a, z)
+        // زمان واقعی بدون جریمهٔ جایگزین‌ها: زمان تکه‌ها + تأخیر هر تقاطع (خودرو)
+        val secs = clean.sumOf { it.timeS } + (if (mode == TravelMode.CAR) NODE_PENALTY_S * (clean.size - 1).coerceAtLeast(0) else 0.0)
+        return RouteResult(mode, pts.toDoubleArray(), clean.sumOf { it.lengthM }, secs, clean, a, z)
     }
 
     companion object {
         const val FOOT_MS = 5.0 / 3.6
         const val MAX_CAR_MS = 125.0 / 3.6
         const val MAX_SETTLED = 2_500_000
+        /** تأخیر متوسط هر تقاطع برای خودرو (چراغ، پیچ، ترافیک شهری) */
+        const val NODE_PENALTY_S = 4.0
+        const val STOP_NEAR_M = 60.0
+        const val STOP_PENALTY_S = 20.0
         private const val START_FWD = -2
         private const val START_BACK = -3
         private const val NONE = 0
         private const val SAME_SEG = 1
         private const val END_VIA_FROM = 2
         private const val END_VIA_TO = 3
+        private const val END_AT_TO = 4
     }
 }
 

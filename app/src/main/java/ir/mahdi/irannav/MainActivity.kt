@@ -35,6 +35,7 @@ import ir.mahdi.irannav.route.NavEngine
 import ir.mahdi.irannav.route.RouteTracker
 import ir.mahdi.irannav.route.TravelMode
 import ir.mahdi.irannav.route.Instructions
+import ir.mahdi.irannav.search.SearchHistory
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -592,15 +593,22 @@ class MainActivity : Activity() {
             runCatching { resources.getFont(R.font.vazirmatn_bold) }.getOrNull(),
             here = { lastLocation?.let { it.latitude to it.longitude } },
             onPick = { hit ->
+                saveHistory(SearchHistory.add(loadHistory(), hit))
                 closeSearch()
                 if (forOrigin && navDest != null) { navOrigin = hit; computeRoute(fitCamera = true) } else showPlace(hit)
             },
-            onClose = { closeSearch() }
+            onClose = { closeSearch() },
+            history = loadHistory(),
+            onClearHistory = { saveHistory(emptyList()) },
+            hint = if (forOrigin) "مبدأ: جستجوی مکان…" else "جستجوی مکان، خیابان، محله…"
         )
         searchPanel = p
         overlay.addView(p, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         p.focus()
     }
+
+    private fun loadHistory() = SearchHistory.decode(prefs.getString("search_history", null))
+    private fun saveHistory(l: List<PlaceHit>) = prefs.edit().putString("search_history", SearchHistory.encode(l)).apply()
 
     private fun closeSearch() {
         searchPanel?.let { overlay.removeView(it) }
@@ -698,6 +706,7 @@ class MainActivity : Activity() {
     private val navEngine by lazy { NavEngine(this) }
     private val routeExec = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var plan: NavEngine.Plan? = null
+    private var plans: List<NavEngine.Plan> = emptyList()   // v3.3: مسیر اصلی + جایگزین‌ها
     private var tracker: RouteTracker? = null
     private var navDest: PlaceHit? = null
     private var navOrigin: PlaceHit? = null          // null = موقعیت فعلی
@@ -740,12 +749,14 @@ class MainActivity : Activity() {
         if (!reroute) showRouteCard(null, "در حال مسیریابی…")
         val mode = navMode
         routeExec.execute {
-            val res = runCatching { navEngine.plan(from.first, from.second, dest.lat, dest.lon, mode) }
+            val res = runCatching { navEngine.plan(from.first, from.second, dest.lat, dest.lon, mode, alternatives = !reroute) }
                 .getOrElse { Result.failure(it) }
             runOnUiThread {
                 routing = false
                 if (navDest !== dest) return@runOnUiThread
-                res.onSuccess { p ->
+                res.onSuccess { list ->
+                    val p = list.first()
+                    plans = list
                     plan = p
                     tracker = RouteTracker(p.route.points, p.steps)
                     pushRoute()
@@ -758,7 +769,7 @@ class MainActivity : Activity() {
                     }
                 }.onFailure { e ->
                     if (reroute) return@onFailure
-                    plan = null; tracker = null
+                    plan = null; tracker = null; plans = emptyList()
                     pushRoute()
                     showRouteCard(null, e.message ?: "مسیریابی ناموفق بود")
                     // استان‌هایی که پیش از v3.3 نصب شده‌اند گراف ندارند: یک بار دریافت و دوباره تلاش
@@ -783,6 +794,26 @@ class MainActivity : Activity() {
                 .put("properties", JSONObject()))
         }
         style?.getSourceAs<GeoJsonSource>("route")?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", features).toString())
+        // جایگزین‌ها فقط در پیش‌نمایش
+        val alts = JSONArray()
+        if (!navActive) for (q in plans) {
+            if (q === plan) continue
+            val coords = JSONArray()
+            val pts = q.route.points
+            var k = 0
+            while (k < pts.size) { coords.put(JSONArray().put(pts[k + 1]).put(pts[k])); k += 2 }
+            if (coords.length() >= 2) alts.put(JSONObject().put("type", "Feature")
+                .put("geometry", JSONObject().put("type", "LineString").put("coordinates", coords)).put("properties", JSONObject()))
+        }
+        style?.getSourceAs<GeoJsonSource>("route-alt")?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", alts).toString())
+    }
+
+    private fun selectPlan(i: Int) {
+        val p = plans.getOrNull(i) ?: return
+        plan = p
+        tracker = RouteTracker(p.route.points, p.steps)
+        pushRoute()
+        showRouteCard(p, null)
     }
 
     private fun fitRoute(p: NavEngine.Plan) {
@@ -806,7 +837,8 @@ class MainActivity : Activity() {
         val secs = if (remainingM == null) p.route.durationS else p.route.durationS * (remainingM / p.route.distanceM.coerceAtLeast(1.0))
         val mins = Math.max(1, Math.round(secs / 60.0).toInt())
         val eta = java.util.Calendar.getInstance().apply { add(java.util.Calendar.SECOND, secs.toInt()) }
-        return PersianFormat.duration(mins) + " · " + PersianFormat.distance(dist) + " · رسیدن " +
+        // v3.3: «·» در فونت فارسی شبیه «۰» دیده می‌شد
+        return PersianFormat.duration(mins) + "  —  " + PersianFormat.distance(dist) + "  —  رسیدن " +
             PersianFormat.clock(eta.get(java.util.Calendar.HOUR_OF_DAY), eta.get(java.util.Calendar.MINUTE))
     }
 
@@ -854,6 +886,22 @@ class MainActivity : Activity() {
             val from = line("از: " + (navOrigin?.title ?: "موقعیت فعلی") + "  (تغییر)", 13f, false, theme.accent)
             from.setOnClickListener { openSearch(forOrigin = true) }
             line(if (p != null) summary(p) else (message ?: ""), 14f, p != null, if (p != null) theme.uiText else theme.uiTextDim)
+            if (p != null && plans.size > 1) {
+                // v3.3: انتخاب بین مسیرهای پیشنهادی
+                val chips = LinearLayout(this)
+                chips.orientation = LinearLayout.HORIZONTAL
+                chips.setPadding(0, dp(8), 0, 0)
+                plans.forEachIndexed { i, q ->
+                    val mins = Math.max(1, Math.round(q.route.durationS / 60.0).toInt())
+                    val label = PersianFormat.duration(mins) + (if (q.via.isNotEmpty()) "\nاز " + q.via else "")
+                    val chip = navButton(label, q === p) { selectPlan(i) }
+                    chip.textSize = 12.5f; chip.maxLines = 2
+                    chip.setPadding(dp(6), dp(4), dp(6), dp(4))
+                    chips.addView(chip, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (i > 0) marginStart = dp(6) })
+                }
+                card.addView(chips)
+            }
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
             row.setPadding(0, dp(10), 0, 0)
@@ -871,7 +919,8 @@ class MainActivity : Activity() {
             card.addView(row)
         }
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-        lp.setMargins(dp(12), 0, dp(12), bottomInset + dp(if (landscapeNow()) 12 else 140))
+        // عمودی: بالای دکمه‌های «موقعیت من» و ثبت سریع تا آن‌ها را نپوشاند
+        lp.setMargins(dp(12), 0, dp(12), bottomInset + dp(if (landscapeNow()) 12 else 184))
         if (landscapeNow()) { lp.width = dp(420); lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
         overlay.addView(card, lp)
         routeCard = card
@@ -892,13 +941,14 @@ class MainActivity : Activity() {
         if (!drivingMode) toggleDriving()
         showNavBanner()
         showRouteCard(p, null)
+        pushRoute()
         if (needReroute) computeRoute(fitCamera = false, reroute = true) else onNavLocation(here)
         followUser()
     }
 
     private fun endNavigation() {
         navActive = false
-        plan = null; tracker = null
+        plan = null; tracker = null; plans = emptyList()
         navDest = null; navOrigin = null
         pushRoute()
         routeCard?.let { overlay.removeView(it) }

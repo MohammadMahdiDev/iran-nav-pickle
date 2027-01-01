@@ -373,6 +373,10 @@ class Extractor(osmium.SimpleHandler):
             if name:
                 self._add_point("poi", lon, lat, {"class": poi, "name": name},
                                 POI_MINZOOM.get(poi, 16))
+                return
+        hn = t.get("addr:housenumber")
+        if hn:   # v3.3: پلاک‌های نقطه‌ای
+            self._add_point("housenumber", lon, lat, {"n": hn[:10]}, 16)
 
     # ------------------------------------------------------------ way
     def way(self, o):
@@ -549,6 +553,9 @@ class Extractor(osmium.SimpleHandler):
                 mh = 0.0
             props = {"render_height": int(round(h)), "render_min_height": int(round(mh))}
             self._add_poly("building", [outer] + (holes or []), props, 15)
+            hn = t.get("addr:housenumber")
+            if hn:   # v3.3: پلاک روی ساختمان (z16+)
+                self._add_area_label(outer, "housenumber", {"n": hn[:10]}, 16)
             poi = classify_poi(t)
             if poi is not None:
                 nm = localized_name(t)
