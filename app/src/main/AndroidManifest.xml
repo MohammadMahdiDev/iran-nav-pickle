@@ -2,12 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- دقیقاً سه مجوز کاربردی: مکان، مکان تقریبی و اینترنت (اینترنت فقط برای دانلود اختیاری بستهٔ استان‌ها) -->
+    <!-- مجوزهای کاربردی: مکان، مکان تقریبی، اینترنت (فقط برای دانلود اختیاری بستهٔ استان‌ها)
+         و ACCESS_NETWORK_STATE.
+         مهم: ACCESS_NETWORK_STATE حتماً باید بماند (مجوز عادی و بدون تأیید کاربر است)؛
+         MapLibre 11.x در MapView.initializeMap متد MapLibre.isConnected() → ConnectivityReceiver →
+         ConnectivityManager.getActiveNetworkInfo() را صدا می‌زند که بدون این مجوز در اندروید ۱۱+
+         SecurityException می‌اندازد و برنامه لحظهٔ باز شدن کرش می‌کرد (باگ نسخهٔ ۲٫۰٫۰). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- مجوزهای اضافی که MapLibre SDK اضافه می‌کند حذف می‌شوند؛ نقشه کاملاً آفلاین است -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- این دو مجوز که MapLibre SDK اضافه می‌کند واقعاً در کد جاوا/نیتیو استفاده نمی‌شوند و حذف می‌مانند -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
     <uses-feature android:name="android.hardware.location" android:required="false" />

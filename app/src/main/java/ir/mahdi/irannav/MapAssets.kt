@@ -37,6 +37,8 @@ class MapAssets(private val context: Context) {
     /** نصب/به‌روزرسانی دارایی‌ها در صورت نیاز و برگرداندن نقشهٔ فعال */
     fun ensureInstalled(): MapInfo {
         val marker = File(dataDir, ".assets_v2")
+        // دارایی‌های داخلی بین ۲٫۰٫۰ و ۲٫۰٫۱ تغییری نکرده‌اند؛ بابراین نسخهٔ نشانگر ثابت مانده
+        // تا به‌روزرسانی برنامه کپی مجدد ۱۰ مگابایت MBTiles را روی ترد اصلی تحمیل نکند.
         val wanted = "2.0.0"
         val fresh = marker.isFile && marker.readText().trim() == wanted &&
             File(mapsDir, "tehran-sample.mbtiles").isFile &&

@@ -1,4 +1,4 @@
-# مسیریاب آفلاین ایران — نسخهٔ ۲٫۰٫۰ (MapLibre Native + کاشی‌های برداری واقعی)
+# مسیریاب آفلاین ایران — نسخهٔ ۲٫۰٫۱ (MapLibre Native + کاشی‌های برداری واقعی)
 
 نسخهٔ ۲ مسیریاب آفلاین ایران از پایه با **موتور واقعی `MapLibre Native Android` (OpenGL ES)** و
 **کاشی‌های برداری استاندارد MBTiles (Mapbox Vector Tile v2)** ساخته شده است؛ خبری از رندرر دستی
@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | بستهٔ برنامه | `ir.mahdi.irannav` |
-| نسخه | `versionName = 2.0.0` · `versionCode = 20000` (نصب روی نسخهٔ ۱ بدون حذف) |
+| نسخه | `versionName = 2.0.1` · `versionCode = 20001` (نصب روی ۲٫۰٫۰ و نسخهٔ ۱ بدون حذف) |
 | کمینهٔ اندروید | `minSdk = 27` (اندروید ۸٫۱) · `targetSdk = 34` · `compileSdk = 35` |
 | پردازنده‌ها | `arm64-v8a` (Honor X9b) و `armeabi-v7a` (مانیتور خودرو FYT UIS8141E) |
 | موتور نقشه | `org.maplibre.gl:android-sdk:11.11.0` |
@@ -34,7 +34,7 @@
 ```
 iran-nav-v2/
 ├─ app/src/main/
-│  ├─ AndroidManifest.xml            سه مجوز: FINE/COARSE_LOCATION + INTERNET
+│  ├─ AndroidManifest.xml            مجوزها: FINE/COARSE_LOCATION + INTERNET + ACCESS_NETWORK_STATE
 │  ├─ assets/
 │  │  ├─ maps/tehran-sample.mbtiles  کاشی‌های برداری واقعی (MVT v2 در SQLite)
 │  │  ├─ glyphs/Vazirmatn-Regular/   گلیف‌پک PBF آفلاین (۲۴px SDF، همان الگوریتم fontnik)
@@ -202,7 +202,7 @@ python3 tools/build_mbtiles.py --pbf iran-latest.osm.pbf --bbox 51.30,35.665,51.
 export JAVA_HOME=/path/to/jdk17
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :app:testReleaseUnitTest :app:assembleRelease
-cp app/build/outputs/apk/release/app-release.apk build/iran-nav-v2.0.0.apk
+cp app/build/outputs/apk/release/app-release.apk build/iran-nav-v2.0.1.apk
 ```
 
 نتیجهٔ اجرای واقعی در این محیط:
@@ -211,13 +211,38 @@ cp app/build/outputs/apk/release/app-release.apk build/iran-nav-v2.0.0.apk
   ساختاری ۴۳ لایه و عبارت‌های `interpolate`/`match`/`get`، وجود `fill-extrusion`، `line-cap: round`،
   `symbol-placement: line` و نبود `line-dasharray` روی خیابان‌ها را بررسی می‌کند؛ به‌علاوه تست ارقام
   فارسی و ماندگاری «ثبت سریع».
-- **APK:** `ir.mahdi.irannav` · `versionCode=20000` · `versionName=2.0.0` · `minSdk=27` · `targetSdk=34`
+- **APK:** `ir.mahdi.irannav` · `versionCode=20001` · `versionName=2.0.1` · `minSdk=27` · `targetSdk=34`
   · امضاشده با کلید debug (APK Signature Scheme v2) · شامل فقط `libmaplibre.so` برای
   `arm64-v8a` (≈۱۱٫۶MB) و `armeabi-v7a` (≈۸٫۴MB) · **حجم ≈ ۳۳ مگابایت** (شامل MBTiles نمونه، گلیف‌پک و اسپرایت).
-- **مجوزها:** `ACCESS_FINE_LOCATION`، `ACCESS_COARSE_LOCATION`، `INTERNET` (مجوزهای
-  `ACCESS_NETWORK_STATE`/`ACCESS_WIFI_STATE`/`WAKE_LOCK` که MapLibre SDK اضافه می‌کند با
-  `tools:node="remove"` حذف شده‌اند؛ مجوز داخلی `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` از
-  کتابخانهٔ androidx باقی می‌ماند که به کاربر مربوط نیست).
+- **مجوزها:** `ACCESS_FINE_LOCATION`، `ACCESS_COARSE_LOCATION`، `INTERNET`، `ACCESS_NETWORK_STATE`
+  (این آخری مجوز عادی و بدون تأیید کاربر است و **باید** بماند؛ MapLibre 11.x هنگام ساخت سطح نقشه
+  `ConnectivityManager.getActiveNetworkInfo()` را صدا می‌زند و بدون آن در اندروید ۱۱+ کرش می‌کند — ریشهٔ
+  فورس‌کلوز ۲٫۰٫۰ همین بود). `ACCESS_WIFI_STATE`/`WAKE_LOCK` همچنان با `tools:node="remove"` حذف‌اند؛
+  مجوز داخلی `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` از کتابخانهٔ androidx باقی می‌ماند که به کاربر مربوط نیست).
+
+---
+
+## تغییرات ۲٫۰٫۱ (رفع فورس‌کلوز لحظهٔ باز شدن)
+
+- **ریشهٔ کرش ۲٫۰٫۰:** در مانیفست نسخهٔ قبل، مجوز `ACCESS_NETWORK_STATE` با `tools:node="remove"` حذف شده بود.
+  MapLibre 11.11.0 در اولین ساخته‌شدن سطح نقشه (`MapView.initializeMap` → `MapLibre.isConnected()` →
+  `ConnectivityReceiver.isNetworkActive()` → `ConnectivityManager.getActiveNetworkInfo()`) این مجوز را لازم دارد؛
+  بدون آن اندروید ۱۱+ `SecurityException` («Neither user … nor current process has
+  android.permission.ACCESS_NETWORK_STATE») می‌اندازد و برنامه همان لحظهٔ باز شدن بسته می‌شد.
+  در ۲٫۰٫۱ مجوز برگردانده شد (بدون درخواست تأیید از کاربر؛ مجوز در زمان نصب اعطا می‌شود).
+- **CrashLogger آفلاین:** هندلر سراسری `CrashLogger.install()` در ابتدای `MainActivity.onCreate` نصب می‌شود؛
+  هر خطای مدیریت‌نشده (ریس اصلی یا هر ریس دیگر) با زمان، نسخه، دستگاه و stack trace کامل در
+  `filesDir/last_crash.txt` ذخیره می‌شود و در اجرای بعدی، **قبل از کپی دارایی‌ها و راه‌اندازی سنگین MapLibre**،
+  دیالوگ قابل‌کپی «گزارش خطای قبلی» (با دکمهٔ کپی) نمایش داده می‌شود. پس از نمایش، فایل به
+  `last_crash_viewed.txt` منتقل می‌شود تا دیالوگ تکرار نشود.
+- **LocationListener سازگار با اندروید ۸–۱۰:** به‌جای لامبدای Kotlin، کلاس بی‌نام هر چهار متد
+  `LocationListener` (`onLocationChanged`, `onStatusChanged`, `onProviderEnabled`, `onProviderDisabled`) را
+  پیاده‌سازی می‌کند تا روی API 27–29 خطای `AbstractMethodError` رخ ندهد.
+- **قواعد ProGuard آماده:** فایل `app/proguard-rules.pro` با قواعد `-keep` برای `org.maplibre.android.**`،
+  `org.maplibre.geojson.**`، متدهای native و `MainActivity` اضافه شد. R8 همچنان خاموش است
+  (`isMinifyEnabled = false`) تا کلاس‌های JNI دست‌نخورده بمانند.
+- **تست‌های جدید:** `CrashLoggerTest` (صحت متن گزارش خطا + پاسبانی رگرسیونی مانیفست برای ماندن
+  `ACCESS_NETWORK_STATE` و حذف‌نشدنش با `tools:node="remove"`).
 
 ---
 

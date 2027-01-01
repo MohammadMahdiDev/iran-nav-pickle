@@ -11,8 +11,8 @@ android {
         applicationId = "ir.mahdi.irannav"
         minSdk = 27
         targetSdk = 34
-        versionCode = 20000
-        versionName = "2.0.0"
+        versionCode = 20001
+        versionName = "2.0.1"
         vectorDrawables { useSupportLibrary = false }
         ndk {
             // Honor X9b (arm64-v8a) و مانیتور خودرو FYT UIS8141E (armeabi-v7a)
@@ -30,8 +30,11 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
+            // R8 خاموش می‌ماند تا کلاس‌های JNI/MapLibre دست‌نخورده بمانند؛ قواعد -keep هم برای
+            // بیلدهای آینده با minify فعال در proguard-rules.pro آماده است.
             isMinifyEnabled = false
             isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 

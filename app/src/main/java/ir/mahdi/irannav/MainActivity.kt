@@ -110,7 +110,20 @@ class MainActivity : Activity() {
     private var sideInset = 0
     private var lastAlertRefresh = 0L
 
-    private val locationListener = LocationListener { loc -> onNewLocation(loc) }
+    private val locationListener: LocationListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            onNewLocation(location)
+        }
+
+        // در API 27–29 این سه متد در رابط LocationListener انتزاعی‌اند؛ اگر پیاده‌سازی نشوند
+        // لامبدای Kotlin روی گوشی‌های قدیمی‌تر با AbstractMethodError کرش می‌کند.
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+
+        override fun onProviderEnabled(provider: String) {}
+
+        override fun onProviderDisabled(provider: String) {}
+    }
 
     private val roadLayerIds = arrayOf(
         "road-fill-motorway", "road-fill-trunk", "road-fill-primary", "road-fill-secondary",
@@ -126,6 +139,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // —— ثبت خطا و نمایش گزارش خطای قبلی، پیش از هر کار سنگین (کپی دارایی‌ها / MapLibre)
+        CrashLogger.install(applicationContext)
+        CrashLogger.consumePreviousCrash(this)?.let { report ->
+            CrashLogger.showPreviousCrashDialog(this, report)
+        }
+
         prefs = getSharedPreferences("irannav_v2", MODE_PRIVATE)
         theme = Themes.byId(prefs.getString("theme_id", null))
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
