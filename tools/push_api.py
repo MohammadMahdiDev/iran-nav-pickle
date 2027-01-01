@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """کامیت‌های محلی (origin/<branch>..HEAD) را با git-data API روی شاخه می‌گذارد (بدون force).
 Usage: python3 tools/push_api.py <branch>   (PAT فقط روی api.github.com تزریق می‌شود)"""
-import base64, json, subprocess, sys, urllib.request, urllib.error
+import base64, json, os, subprocess, sys, urllib.request, urllib.error
 
 REPO = "MohammadMahdiDev/iran-nav-pickle"
 API = "https://api.github.com/repos/" + REPO
@@ -16,7 +16,8 @@ def git(*a, binary=False):
 
 def call(method, path, body=None):
     req = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode(),
-                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "hark", "Content-Type": "application/json"})
+                                 headers={"Accept": "application/vnd.github+json", "User-Agent": "hark", "Content-Type": "application/json",
+                                          **({"Authorization": "Bearer " + os.environ["GH_TOKEN"]} if os.environ.get("GH_TOKEN") else {})})
     try:
         with urllib.request.urlopen(req, timeout=180) as r:
             return json.loads(r.read() or b"{}")

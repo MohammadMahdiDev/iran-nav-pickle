@@ -12,19 +12,21 @@ import java.io.File
 
 class VoiceSequencerTest {
 
+    private val P = VoiceKind.PIPER
+
     private fun step(m: Maneuver, name: String = "", exit: Int = 0) = Step(m, name, 0.0, 0.0, 0.0, 0.0, exit)
 
     @Test fun twoHundredMetersLeft() {
         val cue = SpeechCue.maneuver(step(Maneuver.LEFT, "خیابان آزادی"), 205.0)
-        assertEquals(listOf("dist_200m", "turn_left"), VoiceSequencer.plan(cue).clips)
-        assertNull(VoiceSequencer.plan(cue).tail)   // بدون TTS فارسی نام خیابان گفته نمی‌شود
-        assertEquals("و وارد خیابان آزادی شوید", VoiceSequencer.plan(cue, streetTts = true).tail)
+        assertEquals(listOf("dist_200m", "turn_left"), VoiceSequencer.plan(cue, voice = P).clips)
+        assertNull(VoiceSequencer.plan(cue, voice = P).tail)   // بدون TTS فارسی نام خیابان گفته نمی‌شود
+        assertEquals("و وارد خیابان آزادی شوید", VoiceSequencer.plan(cue, streetTts = true, voice = P).tail)
         assertEquals("۲۰۰ متر دیگر، به چپ بپیچید و وارد خیابان آزادی شوید", cue.text)
     }
 
     @Test fun roundaboutThirdExit() {
         val cue = SpeechCue.maneuver(step(Maneuver.ROUNDABOUT, exit = 3), 600.0)
-        assertEquals(listOf("dist_600m", "roundabout_exit_3"), VoiceSequencer.plan(cue).clips)
+        assertEquals(listOf("dist_600m", "roundabout_exit_3"), VoiceSequencer.plan(cue, voice = P).clips)
     }
 
     @Test fun kilometersRounded() {
@@ -35,22 +37,50 @@ class VoiceSequencerTest {
         assertEquals("dist_800m", VoiceSequencer.distanceClip(760.0))
         assertEquals("dist_50m", VoiceSequencer.distanceClip(40.0))
         val cue = SpeechCue.maneuver(step(Maneuver.RIGHT), 1200.0)
-        assertEquals(listOf("dist_1km", "turn_right"), VoiceSequencer.plan(cue).clips)
+        assertEquals(listOf("dist_1km", "turn_right"), VoiceSequencer.plan(cue, voice = P).clips)
     }
 
     @Test fun nowCue() {
         val cue = SpeechCue.maneuver(step(Maneuver.SLIGHT_RIGHT), null)
-        assertEquals(listOf("now", "slight_right"), VoiceSequencer.plan(cue).clips)
+        assertEquals(listOf("now", "slight_right"), VoiceSequencer.plan(cue, voice = P).clips)
         assertTrue(cue.text.startsWith("اکنون "))
         assertEquals(3, VoiceSequencer.priority(cue))
     }
 
     @Test fun arrived() {
-        assertEquals(listOf("alert_arrived"), VoiceSequencer.plan(SpeechCue.arrived()).clips)
-        assertEquals(listOf("alert_arrived", "dest_right"), VoiceSequencer.plan(SpeechCue.arrived(1)).clips)
-        assertEquals(listOf("dist_200m", "dest_left"), VoiceSequencer.plan(SpeechCue.maneuver(step(Maneuver.ARRIVE), 200.0, -1)).clips)
-        assertEquals(listOf("alert_camera", "limit_60"), VoiceSequencer.plan(SpeechCue.camera(60)).clips)
-        assertEquals(listOf("alert_overspeed"), VoiceSequencer.plan(SpeechCue.overspeed(65)).clips)
+        assertEquals(listOf("alert_arrived"), VoiceSequencer.plan(SpeechCue.arrived(), voice = P).clips)
+        assertEquals(listOf("alert_arrived", "dest_right"), VoiceSequencer.plan(SpeechCue.arrived(1), voice = P).clips)
+        assertEquals(listOf("dist_200m", "dest_left"), VoiceSequencer.plan(SpeechCue.maneuver(step(Maneuver.ARRIVE), 200.0, -1), voice = P).clips)
+        assertEquals(listOf("alert_camera", "limit_60"), VoiceSequencer.plan(SpeechCue.camera(60), voice = P).clips)
+        assertEquals(listOf("alert_overspeed"), VoiceSequencer.plan(SpeechCue.overspeed(65), voice = P).clips)
+    }
+
+    // ---------------------------------------------------------------- v3.6.0: صدای انسانی OsmAnd (ترتیب fa_tts.js)
+    private fun h(c: SpeechCue) = VoiceSequencer.plan(c).clips
+
+    @Test fun humanTurnsFollowOsmandWordOrder() {
+        assertEquals(listOf("osm_after", "osm_200", "osm_meters", "osm_left"), h(SpeechCue.maneuver(step(Maneuver.LEFT), 205.0)))
+        assertEquals(listOf("osm_after", "osm_1", "osm_kilometers", "osm_right_sl"), h(SpeechCue.maneuver(step(Maneuver.SLIGHT_RIGHT), 1200.0)))
+        assertEquals(listOf("osm_after", "osm_1000", "osm_and", "osm_500", "osm_meters", "osm_right_sh"), h(SpeechCue.maneuver(step(Maneuver.SHARP_RIGHT), 1490.0)))
+        assertEquals(listOf("osm_after", "osm_10", "osm_kilometers", "osm_make_uturn"), h(SpeechCue.maneuver(step(Maneuver.UTURN), 14000.0)))
+        assertEquals(listOf("now", "osm_left"), h(SpeechCue.maneuver(step(Maneuver.LEFT), null)))
+        assertEquals(listOf("osm_follow", "osm_3", "osm_kilometers"), h(SpeechCue.maneuver(step(Maneuver.STRAIGHT), 3100.0)))
+        assertEquals(listOf("osm_go_ahead"), h(SpeechCue.maneuver(step(Maneuver.STRAIGHT), null)))
+    }
+
+    @Test fun humanRoundaboutArrivalAndAlerts() {
+        assertEquals(listOf("osm_after", "osm_600", "osm_meters", "osm_roundabout", "osm_and", "osm_take", "osm_3rd", "osm_exit"),
+            h(SpeechCue.maneuver(step(Maneuver.ROUNDABOUT, exit = 3), 600.0)))
+        assertEquals(listOf("now", "osm_take", "osm_8th", "osm_exit"), h(SpeechCue.maneuver(step(Maneuver.ROUNDABOUT, exit = 11), null)))
+        assertEquals(listOf("osm_follow", "osm_200", "osm_meters", "osm_and_arrive_destination", "dest_left"),
+            h(SpeechCue.maneuver(step(Maneuver.ARRIVE), 200.0, -1)))
+        assertEquals(listOf("osm_reached_destination", "dest_right"), h(SpeechCue.arrived(1)))
+        assertEquals(listOf("osm_route_calculate"), h(SpeechCue.rerouted()))
+        assertEquals(listOf("alert_nav_started"), h(SpeechCue.navStarted()))
+        assertEquals(listOf("osm_attention", "alert_camera", "limit_60"), h(SpeechCue.camera(60)))
+        assertEquals(listOf("osm_exceed_limit", "limit_80"), h(SpeechCue.overspeed(80)))
+        // هر شناسهٔ غیر OsmAnd در دنبالهٔ انسانی باید در فهرست جایگزین‌های Piper باشد
+        for (id in allUsedIds(VoiceKind.HUMAN)) if (!id.startsWith("osm_")) assertTrue(id, id in VoiceSequencer.HUMAN_FALLBACK_IDS)
     }
 
     @Test fun queuePriorityAndDuplicates() {
@@ -80,18 +110,19 @@ class VoiceSequencerTest {
     }
 
     /** همهٔ کلیپ‌هایی که Sequencer می‌تواند بخواهد */
-    private fun allUsedIds(): Set<String> {
+    private fun allUsedIds(kind: VoiceKind? = null): Set<String> {
+        if (kind == null) return allUsedIds(VoiceKind.HUMAN) + allUsedIds(VoiceKind.PIPER)
         val ids = HashSet<String>()
         val dists = listOf<Double?>(null, 10.0, 50.0, 90.0, 150.0, 250.0, 350.0, 450.0, 550.0, 650.0, 700.0, 850.0, 950.0, 1100.0,
             1300.0, 1600.0) + (2..12).map { it * 1000.0 }
         for (m in Maneuver.values()) for (d in dists) for (side in -1..1) for (ex in 0..9)
-            ids += VoiceSequencer.plan(SpeechCue.maneuver(step(m, exit = ex), d, side)).clips
-        for (side in -1..1) ids += VoiceSequencer.plan(SpeechCue.arrived(side)).clips
-        ids += VoiceSequencer.plan(SpeechCue.rerouted()).clips
-        ids += VoiceSequencer.plan(SpeechCue.navStarted()).clips
+            ids += VoiceSequencer.plan(SpeechCue.maneuver(step(m, exit = ex), d, side), voice = P).clips
+        for (side in -1..1) ids += VoiceSequencer.plan(SpeechCue.arrived(side), voice = P).clips
+        ids += VoiceSequencer.plan(SpeechCue.rerouted(), voice = P).clips
+        ids += VoiceSequencer.plan(SpeechCue.navStarted(), voice = kind).clips
         for (l in 0..150) {
-            ids += VoiceSequencer.plan(SpeechCue.camera(l)).clips
-            ids += VoiceSequencer.plan(SpeechCue.overspeed(l)).clips
+            ids += VoiceSequencer.plan(SpeechCue.camera(l), voice = P).clips
+            ids += VoiceSequencer.plan(SpeechCue.overspeed(l), voice = P).clips
         }
         return ids
     }
@@ -101,9 +132,10 @@ class VoiceSequencerTest {
     @Test fun everyUsedIdExistsInPhrasesAndManifest() {
         val used = allUsedIds()
         val tsv = find("../voice/phrases.tsv", "voice/phrases.tsv") ?: error("phrases.tsv not found")
-        val phraseIds = tsv.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }.toSet()
+        val osm = find("../voice/osmand.tsv", "voice/osmand.tsv") ?: error("osmand.tsv not found")
+        val phraseIds = (tsv.readLines() + osm.readLines()).filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore('\t') }.toSet()
         val missing = used - phraseIds
-        assertTrue("missing in phrases.tsv: $missing", missing.isEmpty())
+        assertTrue("missing in phrases.tsv/osmand.tsv: $missing", missing.isEmpty())
         val man = find("src/main/assets/voice/manifest.json", "app/src/main/assets/voice/manifest.json")
         if (man == null) {
             // بستهٔ صوتی در job «voice» همان ران CI ساخته و پیش از این تست کامیت می‌شود؛ محلی ممکن است نباشد

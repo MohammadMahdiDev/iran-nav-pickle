@@ -17,7 +17,8 @@ import java.io.File
 
 /**
  * سخنگوی فارسی آفلاین (v3.5.0): اعلان‌ها را با کلیپ‌های Opus بستهٔ `assets/voice/` (manifest.json) پخش می‌کند.
- * - حالت‌ها (pref `voice_mode`): [MODE_CLIPS] پیش‌فرض، [MODE_TTS] صدای گوشی، [MODE_MUTE] بی‌صدا.
+ * - حالت‌ها (pref `voice_mode`): [MODE_CLIPS] پیش‌فرض = صدای انسانی OsmAnd (v3.6.0)، [MODE_PIPER] صدای مصنوعی Piper،
+ *   [MODE_TTS] صدای گوشی، [MODE_MUTE] بی‌صدا. اگر کلیپ انسانی نباشد ← دنبالهٔ Piper ← TTS گوشی.
  * - AudioAttributes با USAGE_ASSISTANCE_NAVIGATION_GUIDANCE و AudioFocus با AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
  *   تا موسیقی خودرو کم و پس از پایان اعلان آزاد شود.
  * - صف اولویت‌دار و حذف تکرار ۱۰ ثانیه‌ای در [VoiceQueue]؛ دو MediaPlayer پشت‌سرهم با setNextMediaPlayer.
@@ -32,6 +33,7 @@ class VoicePrompter(
 ) {
     companion object {
         const val MODE_CLIPS = "clips"
+        const val MODE_PIPER = "piper"
         const val MODE_TTS = "tts"
         const val MODE_MUTE = "mute"
         private const val ASSET_DIR = "voice"
@@ -86,7 +88,12 @@ class VoicePrompter(
         val gen = ++generation
         requestFocus()
         if (mode() == MODE_TTS) { sayTts(cue.text, gen); return }
-        val plan = VoiceSequencer.plan(cue, streetTts = ttsReady())
+        var plan = VoiceSequencer.plan(cue, streetTts = ttsReady(),
+            voice = if (mode() == MODE_PIPER) VoiceKind.PIPER else VoiceKind.HUMAN)
+        if (plan.clips.any { clips[it]?.isFile != true }) {
+            val alt = VoiceSequencer.plan(cue, streetTts = ttsReady(), voice = VoiceKind.PIPER)
+            if (alt.clips.all { clips[it]?.isFile == true }) plan = alt
+        }
         val files = plan.clips.map { clips[it] }
         if (files.isEmpty() || files.any { it == null || !it.isFile }) {
             fallback(cue, gen, IllegalStateException("voice clip missing: " + plan.clips.filterIndexed { i, _ -> files[i]?.isFile != true }))

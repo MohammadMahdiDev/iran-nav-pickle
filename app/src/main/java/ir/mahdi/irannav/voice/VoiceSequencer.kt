@@ -11,6 +11,13 @@ import ir.mahdi.irannav.route.SpeechCue
 data class VoicePlan(val clips: List<String>, val tail: String? = null)
 
 /**
+ * v3.6.0: دو صدای بسته. [HUMAN] = صدای ضبط‌شدهٔ انسانی فارسی OsmAnd (کلیپ‌های `osm_*`، ۱٫۵ برابر تند شده در CI، GPLv3)
+ * با ترتیب واژه‌های `voice/fa/fa_tts.js` و جایگزین Piper برای عبارت‌هایی که OsmAnd ندارد؛ [PIPER] = صدای مصنوعی
+ * Piper fa_IR-amir (CC0؛ همان شناسه‌های v3.5.0).
+ */
+enum class VoiceKind { HUMAN, PIPER }
+
+/**
  * تبدیل خالص [SpeechCue] به دنبالهٔ کلیپ (بدون Android؛ تست JVM در VoiceSequencerTest).
  * جملهٔ نمونه: [dist_200m, turn_left] ← «دویست متر دیگر، به چپ بپیچید».
  */
@@ -59,19 +66,93 @@ object VoiceSequencer {
     }
 
     /** نام خیابان فقط وقتی [streetTts] (TTS فارسی روی دستگاه) باشد و فقط برای پیچ/میدان. */
-    fun plan(cue: SpeechCue, streetTts: Boolean = false): VoicePlan {
+    fun plan(cue: SpeechCue, streetTts: Boolean = false, voice: VoiceKind = VoiceKind.HUMAN): VoicePlan {
+        val base = if (voice == VoiceKind.HUMAN) humanPlan(cue) else piperPlan(cue)
+        val mv = cue.maneuver ?: Maneuver.STRAIGHT
+        val tail = if (cue.kind == CueKind.MANEUVER && streetTts && cue.street.isNotEmpty() && mv != Maneuver.ARRIVE && mv != Maneuver.DEPART) {
+            if (mv == Maneuver.ROUNDABOUT) "به سمت ${cue.street}"
+            else if (mv == Maneuver.STRAIGHT) "به ${cue.street}"
+            else "و وارد ${cue.street} شوید"
+        } else null
+        return VoicePlan(base, tail)
+    }
+
+    // ------------------------------------------------------------ صدای انسانی OsmAnd (fa_tts.js)
+
+    /** شناسه‌های جایگزین Piper که در دنبالهٔ صدای انسانی به کار می‌روند (OsmAnd این عبارت‌ها را ضبط نکرده است). */
+    val HUMAN_FALLBACK_IDS = listOf("now", "dest_right", "dest_left", "alert_camera", "alert_nav_started") +
+        (3..12).map { "limit_${it * 10}" }
+
+    /** فاصلهٔ گردشده (همان پله‌های [distanceClip]) با کلیپ‌های OsmAnd: «دویست» «متر»، «هزار» «و» «پانصد» «متر»، «سه» «کیلومتر». */
+    fun humanDistance(m: Double?): List<String> {
+        val id = distanceClip(m)
+        if (id == "now") return emptyList()
+        val v = id.removePrefix("dist_")
+        return when {
+            v == "1_5km" -> listOf("osm_1000", "osm_and", "osm_500", "osm_meters")
+            v.endsWith("km") -> listOf("osm_" + v.removeSuffix("km"), "osm_kilometers")
+            else -> listOf("osm_" + v.removeSuffix("m"), "osm_meters")
+        }
+    }
+
+    private val ORD = arrayOf("1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th")
+
+    fun humanTurn(mv: Maneuver): String? = when (mv) {
+        Maneuver.RIGHT -> "osm_right"
+        Maneuver.LEFT -> "osm_left"
+        Maneuver.SLIGHT_RIGHT -> "osm_right_sl"
+        Maneuver.SLIGHT_LEFT -> "osm_left_sl"
+        Maneuver.SHARP_RIGHT -> "osm_right_sh"
+        Maneuver.SHARP_LEFT -> "osm_left_sh"
+        Maneuver.UTURN -> "osm_make_uturn"
+        else -> null
+    }
+
+    private fun humanPlan(cue: SpeechCue): List<String> {
+        val c = ArrayList<String>(10)
+        when (cue.kind) {
+            CueKind.MANEUVER -> {
+                val mv = cue.maneuver ?: Maneuver.STRAIGHT
+                val d = humanDistance(cue.distanceM)
+                val now = d.isEmpty()
+                val exitClips = listOf("osm_take", "osm_" + ORD[cue.exit.coerceIn(1, 8) - 1], "osm_exit")
+                when {
+                    mv == Maneuver.STRAIGHT || mv == Maneuver.DEPART ->
+                        // fa_tts.js go_ahead: بدون فاصله «مستقیم حرکت کنید»، با فاصله «مسیر را ادامه دهید برای … متر»
+                        if (now) c += "osm_go_ahead" else { c += "osm_follow"; c += d }
+                    mv == Maneuver.ARRIVE -> {
+                        if (now) c += "osm_reached_destination"
+                        else { c += "osm_follow"; c += d; c += "osm_and_arrive_destination" }
+                        sideClip(cue.destSide)?.let { c += it }
+                    }
+                    mv == Maneuver.ROUNDABOUT ->
+                        // fa_tts.js roundabout: «بعد از … متر واردِ میدان شوید و وارد شوید به سومین خروجی»
+                        if (now) { c += "now"; c += exitClips }
+                        else { c += "osm_after"; c += d; c += "osm_roundabout"; c += "osm_and"; c += exitClips }
+                    else -> {
+                        val t = humanTurn(mv) ?: "osm_go_ahead"
+                        if (now) { c += "now"; c += t } else { c += "osm_after"; c += d; c += t }
+                    }
+                }
+            }
+            CueKind.ARRIVED -> { c += "osm_reached_destination"; sideClip(cue.destSide)?.let { c += it } }
+            CueKind.REROUTED -> c += "osm_route_calculate"
+            CueKind.NAV_STARTED -> c += "alert_nav_started"
+            CueKind.SPEED_CAMERA -> { c += "osm_attention"; c += "alert_camera"; limitClip(cue.limitKmh)?.let { c += it } }
+            CueKind.OVERSPEED -> { c += "osm_exceed_limit"; limitClip(cue.limitKmh)?.let { c += it } }
+        }
+        return c
+    }
+
+    // ------------------------------------------------------------ صدای Piper (v3.5.0)
+
+    private fun piperPlan(cue: SpeechCue): List<String> {
         val clips = ArrayList<String>(3)
-        var tail: String? = null
         when (cue.kind) {
             CueKind.MANEUVER -> {
                 val mv = cue.maneuver ?: Maneuver.STRAIGHT
                 clips += distanceClip(cue.distanceM)
                 maneuverClip(mv, cue.exit, cue.destSide)?.let { clips += it }
-                if (streetTts && cue.street.isNotEmpty() && mv != Maneuver.ARRIVE && mv != Maneuver.DEPART) {
-                    tail = if (mv == Maneuver.ROUNDABOUT) "به سمت ${cue.street}"
-                    else if (mv == Maneuver.STRAIGHT) "به ${cue.street}"
-                    else "و وارد ${cue.street} شوید"
-                }
             }
             CueKind.ARRIVED -> { clips += "alert_arrived"; sideClip(cue.destSide)?.let { clips += it } }
             CueKind.REROUTED -> clips += "alert_rerouted"
@@ -79,7 +160,7 @@ object VoiceSequencer {
             CueKind.SPEED_CAMERA -> { clips += "alert_camera"; limitClip(cue.limitKmh)?.let { clips += it } }
             CueKind.OVERSPEED -> { clips += "alert_overspeed"; limitClip(cue.limitKmh)?.let { clips += it } }
         }
-        return VoicePlan(clips, tail)
+        return clips
     }
 
     /** اولویت صف: مانور نزدیک و «رسیدید» بالاترین. */

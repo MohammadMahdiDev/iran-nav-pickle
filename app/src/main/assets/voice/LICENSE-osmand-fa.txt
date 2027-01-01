@@ -1,0 +1,26 @@
+Persian (fa) recorded voice prompts — files osm_*.ogg in this directory
+=====================================================================
+
+Source:   https://github.com/osmandapp/OsmAnd-resources/tree/c5bf3234fbc301dd9193ed27aae80e1ff00ef28f/voice/fa/voice
+Project:  OsmAnd-resources (https://github.com/osmandapp/OsmAnd-resources)
+Commit:   c5bf3234fbc301dd9193ed27aae80e1ff00ef28f (pinned)
+Credit:   Persian voice originally recorded by "reza" (2014); updated by Muhammad Hussein Ammari (2020).
+          Sentence word order follows voice/fa/fa_tts.js of the same project.
+
+License:  GNU General Public License, version 3 (GPLv3).
+          OsmAnd-resources states that its content is "mainly GPLv3"; these recordings are redistributed
+          under the GPLv3. Full text: https://www.gnu.org/licenses/gpl-3.0.txt
+
+Modifications (made automatically in CI by tools/build_voice.py of this app):
+  - light noise reduction (ffmpeg afftdn) and high-pass filter,
+  - tempo increased to 1.5x with pitch preserved (ffmpeg atempo=1.5),
+  - leading/trailing silence trimmed, loudness normalised to about -16 LUFS,
+  - re-encoded as Opus/Ogg mono, 48 kHz,
+  - renamed from <name>.ogg to osm_<name>.ogg.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.
+
+Other clips in this directory (without the osm_ prefix) are synthesised with Piper voice fa_IR-amir-medium
+(rhasspy/piper-voices; dataset license CC0).

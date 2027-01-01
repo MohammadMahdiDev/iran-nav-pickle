@@ -436,6 +436,25 @@ class MainActivity : Activity() {
         )
         driveButtonText.setTextColor(Color.parseColor(if (drivingMode) theme.accent else theme.uiText))
         gauge.limitKmh = currentLimit
+        updateGaugeVisibility()
+    }
+
+    /** v3.6.0: سرعت‌سنج فقط حین راهنمایی یا حالت رانندگی (دستی یا سه‌بعدی خودکار v3.4.2) دیده می‌شود. */
+    private fun updateGaugeVisibility() {
+        if (!::gauge.isInitialized) return
+        val show = navActive || drivingMode
+        if (show == (gauge.visibility == View.VISIBLE && gauge.tag != "hiding")) return
+        gauge.animate().cancel()
+        if (show) {
+            gauge.tag = null
+            if (gauge.visibility != View.VISIBLE) { gauge.alpha = 0f; gauge.scaleX = 0.85f; gauge.scaleY = 0.85f }
+            gauge.visibility = View.VISIBLE
+            gauge.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start()
+        } else {
+            gauge.tag = "hiding"
+            gauge.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(200)
+                .withEndAction { if (gauge.tag == "hiding") { gauge.visibility = View.GONE; gauge.tag = null } }.start()
+        }
     }
 
     // ---------------------------------------------------------------- street & alerts
@@ -968,6 +987,7 @@ class MainActivity : Activity() {
         if (!drivingMode) toggleDriving()
         showNavBanner()
         showRouteCard(p, null)
+        updateGaugeVisibility()
         pushRoute()
         if (needReroute) computeRoute(fitCamera = false, reroute = true) else onNavLocation(here)
         followUser()
@@ -986,6 +1006,7 @@ class MainActivity : Activity() {
         // «به مقصد رسیدید» با پایان مسیریابی بریده نمی‌شود
         voice.stop(keepArrival = !stopVoice)
         navMuteButton = null
+        updateGaugeVisibility()
         if (pinned != null) clearPlace()
         followSuspended = false
     }
@@ -1070,7 +1091,7 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 // v3.5.0: در حالت «سخنگو» نبودِ TTS فارسی فقط نام خیابان را حذف می‌کند
-                val needTts = voiceMode() == VoicePrompter.MODE_TTS || (voiceMode() == VoicePrompter.MODE_CLIPS && !voice.clipsAvailable)
+                val needTts = voiceMode() == VoicePrompter.MODE_TTS || (voiceMode() != VoicePrompter.MODE_MUTE && !voice.clipsAvailable)
                 if (!ttsReady && !ttsWarned && needTts) {
                     ttsWarned = true
                     toast("صدای فارسی روی این دستگاه نصب نیست؛ دستورها فقط نوشته می‌شوند")
@@ -1257,7 +1278,7 @@ class MainActivity : Activity() {
         card.addView(vTitle)
         val vRow = LinearLayout(this)
         vRow.orientation = LinearLayout.HORIZONTAL
-        val modes = listOf(VoicePrompter.MODE_CLIPS to "سخنگو", VoicePrompter.MODE_TTS to "صدای گوشی", VoicePrompter.MODE_MUTE to "بی‌صدا")
+        val modes = listOf(VoicePrompter.MODE_CLIPS to "انسانی", VoicePrompter.MODE_PIPER to "مصنوعی", VoicePrompter.MODE_TTS to "صدای گوشی", VoicePrompter.MODE_MUTE to "بی‌صدا")
         val modeViews = ArrayList<TextView>()
         fun paintModes() {
             val cur = voiceMode()
@@ -1275,7 +1296,8 @@ class MainActivity : Activity() {
             v.gravity = Gravity.CENTER
             v.textSize = 13.5f
             v.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-            v.setPadding(dp(6), dp(9), dp(6), dp(9))
+            v.setPadding(dp(4), dp(9), dp(4), dp(9))
+            v.minHeight = dp(48)
             v.setOnClickListener { setVoiceMode(md.first); paintModes() }
             modeViews += v
             vRow.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(6) })
@@ -1470,6 +1492,8 @@ class MainActivity : Activity() {
 
         // —— سرعت‌سنج
         gauge = SpeedometerView(this)
+        gauge.visibility = View.GONE   // v3.6.0: پیش‌فرض پنهان؛ updateGaugeVisibility
+        gauge.contentDescription = "سرعت‌سنج"
         overlay.addView(gauge)
 
         // —— دکمهٔ حالت رانندگی / سه‌بعدی
