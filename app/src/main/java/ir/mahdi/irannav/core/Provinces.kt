@@ -15,7 +15,11 @@ data class ProvinceEntry(
     val sha256: String,
     val url: String,
     val minzoom: Int,
-    val maxzoom: Int
+    val maxzoom: Int,
+    /** نمایهٔ جستجوی آفلاین (اختیاری، از provinces-v3). */
+    val searchUrl: String = "",
+    val searchSha256: String = "",
+    val searchSize: Long = 0
 )
 
 data class ProvinceManifest(val version: Int, val tag: String, val provinces: List<ProvinceEntry>) {
@@ -41,6 +45,9 @@ object ProvinceManifestParser {
         return ProvinceManifest(root.int("version"), root.str("tag"), list)
     }
 
+    private fun searchField(o: Map<String, Any?>, k: String): String =
+        ((o["search"] as? Map<*, *>)?.get(k) as? String) ?: ""
+
     private fun entry(o: Map<String, Any?>): ProvinceEntry? {
         val id = o.str("id")
         val sha = o.str("sha256").lowercase()
@@ -54,7 +61,10 @@ object ProvinceManifestParser {
             fileName = o.str("fileName").ifEmpty { "$id.mbtiles" }.substringAfterLast('/'),
             sizeBytes = size, sha256 = sha, url = url,
             minzoom = (o["minzoom"] as? Number)?.toInt() ?: 8,
-            maxzoom = (o["maxzoom"] as? Number)?.toInt() ?: 15
+            maxzoom = (o["maxzoom"] as? Number)?.toInt() ?: 15,
+            searchUrl = searchField(o, "url").takeIf { it.startsWith("https://") } ?: "",
+            searchSha256 = searchField(o, "sha256").lowercase().takeIf { SHA.matches(it) } ?: "",
+            searchSize = (((o["search"] as? Map<*, *>)?.get("sizeBytes")) as? Number)?.toLong() ?: 0
         )
         if (e.minLon >= e.maxLon || e.minLat >= e.maxLat) return null
         return e

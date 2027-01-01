@@ -144,6 +144,10 @@ object StyleBuilder {
             "type" to "geojson",
             "data" to obj("type" to "FeatureCollection", "features" to JSONArray())
         ))
+        for (gid in listOf("pin", "route")) sources.put(gid, obj(
+            "type" to "geojson",
+            "data" to obj("type" to "FeatureCollection", "features" to JSONArray())
+        ))
         sources.put("user", obj(
             "type" to "geojson",
             "data" to obj("type" to "FeatureCollection", "features" to JSONArray())
@@ -482,6 +486,27 @@ object StyleBuilder {
                 "icon-padding" to 3,
                 "symbol-sort-key" to 2
             )
+        ))
+
+        // ---------- مسیر و پین مقصد (جستجو/مسیریابی آفلاین)
+        layers.put(obj(
+            "id" to "route-casing", "type" to "line", "source" to "route",
+            "layout" to obj("line-cap" to "round", "line-join" to "round"),
+            "paint" to obj("line-color" to "#CC0B0A12", "line-width" to zoomStops(listOf(8 to 4, 14 to 9, 18 to 18)))
+        ))
+        layers.put(obj(
+            "id" to "route-line", "type" to "line", "source" to "route",
+            "layout" to obj("line-cap" to "round", "line-join" to "round"),
+            "paint" to obj("line-color" to theme.accent, "line-width" to zoomStops(listOf(8 to 2.5, 14 to 6, 18 to 13)))
+        ))
+        layers.put(obj(
+            "id" to "pin-halo", "type" to "circle", "source" to "pin",
+            "paint" to obj("circle-radius" to 13, "circle-color" to theme.accent, "circle-opacity" to 0.28)
+        ))
+        layers.put(obj(
+            "id" to "pin-core", "type" to "circle", "source" to "pin",
+            "paint" to obj("circle-radius" to 6.5, "circle-color" to theme.accent,
+                "circle-stroke-color" to "#FFFFFF", "circle-stroke-width" to 2)
         ))
 
         // ---------- نقاط «ثبت سریع» کاربر (GeoJSON آفلاین)

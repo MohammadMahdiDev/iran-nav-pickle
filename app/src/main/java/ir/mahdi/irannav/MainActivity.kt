@@ -43,6 +43,10 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.OnMapReadyCallback
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
+import ir.mahdi.irannav.search.PlaceHit
+import ir.mahdi.irannav.search.SearchIndex
+import ir.mahdi.irannav.search.SearchRank
+import ir.mahdi.irannav.ui.SearchPanel
 import org.maplibre.geojson.Feature
 import ir.mahdi.irannav.core.Geo
 import ir.mahdi.irannav.offline.OfflineMapsActivity
@@ -106,6 +110,10 @@ class MainActivity : Activity() {
     private lateinit var recordButton: FrameLayout
     private lateinit var attribution: TextView
     private var settingsOverlay: View? = null
+    private var searchPanel: SearchPanel? = null
+    private val searchIndex by lazy { SearchIndex(this) }
+    private var pinned: PlaceHit? = null
+    private var placeCard: View? = null
 
     private val ui = Handler(Looper.getMainLooper())
     private var topInset = 0
@@ -204,7 +212,7 @@ class MainActivity : Activity() {
     }
     override fun onPause() { super.onPause(); mapView.onPause() }
     override fun onStop() { super.onStop(); mapView.onStop() }
-    override fun onDestroy() { stopLocation(); mapView.onDestroy(); super.onDestroy() }
+    override fun onDestroy() { runCatching { searchIndex.close() }; stopLocation(); mapView.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
 
@@ -249,6 +257,7 @@ class MainActivity : Activity() {
             styleLoaded = true
             pushManualPoints()
             pushUserLocation()
+            pushPin()
             positionInitialCamera()
             updateStreetAndAlerts()
         }
@@ -561,6 +570,121 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // ---------------------------------------------------------------- offline search (v3.2)
+
+    private fun openSearch() {
+        if (searchPanel != null) return
+        val p = SearchPanel(
+            this, theme, searchIndex,
+            runCatching { resources.getFont(R.font.vazirmatn_regular) }.getOrNull(),
+            runCatching { resources.getFont(R.font.vazirmatn_bold) }.getOrNull(),
+            here = { lastLocation?.let { it.latitude to it.longitude } },
+            onPick = { hit -> closeSearch(); showPlace(hit) },
+            onClose = { closeSearch() }
+        )
+        searchPanel = p
+        overlay.addView(p, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        p.focus()
+    }
+
+    private fun closeSearch() {
+        searchPanel?.let { overlay.removeView(it) }
+        searchPanel = null
+    }
+
+    @Deprecated("Activity.onBackPressed")
+    override fun onBackPressed() {
+        when {
+            searchPanel != null -> searchPanel?.dismiss()
+            settingsOverlay != null -> closeSettings()
+            placeCard != null -> clearPlace()
+            else -> @Suppress("DEPRECATION") super.onBackPressed()
+        }
+    }
+
+    private fun pushPin() {
+        if (!styleLoaded) return
+        val features = JSONArray()
+        pinned?.let { h ->
+            features.put(JSONObject().put("type", "Feature")
+                .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(h.lon).put(h.lat)))
+                .put("properties", JSONObject().put("name", h.title)))
+        }
+        style?.getSourceAs<GeoJsonSource>("pin")?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", features).toString())
+    }
+
+    private fun showPlace(h: PlaceHit) {
+        pinned = h
+        pushPin()
+        if (drivingMode && !landscapeNow()) toggleDriving()
+        map?.animateCamera(CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(LatLng(h.lat, h.lon)).zoom(16.0).tilt(0.0).bearing(0.0).build()), 1200)
+        placeCard?.let { overlay.removeView(it) }
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        card.background = roundedBg(Color.parseColor(theme.uiSurface), 22f, Color.parseColor(theme.glassBorder), 1f)
+        card.setPadding(dp(16), dp(12), dp(16), dp(12))
+        card.isClickable = true
+        val t = TextView(this)
+        t.text = h.title
+        t.textSize = 17f
+        t.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        t.setTextColor(Color.parseColor(theme.uiText))
+        card.addView(t)
+        val sub = TextView(this)
+        val loc = lastLocation
+        sub.text = SearchRank.typeFa(h.type) + (if (loc != null) " · " + PersianFormat.distance(
+            Geo.distanceMeters(loc.latitude, loc.longitude, h.lat, h.lon)) else "")
+        sub.textSize = 13f
+        sub.setTextColor(Color.parseColor(theme.uiTextDim))
+        card.addView(sub)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding(0, dp(10), 0, 0)
+        val go = TextView(this)
+        go.text = "مسیریابی به اینجا"
+        go.textSize = 15f
+        go.gravity = Gravity.CENTER
+        go.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        go.setTextColor(Color.parseColor("#1A1622"))
+        go.background = roundedBg(Color.parseColor(theme.accent), 20f, Color.parseColor("#33FFFFFF"), 1f)
+        go.setOnClickListener { routeTo(h) }
+        row.addView(go, LinearLayout.LayoutParams(0, dp(44), 1f))
+        val x = TextView(this)
+        x.text = "✕"
+        x.textSize = 18f
+        x.gravity = Gravity.CENTER
+        x.setTextColor(Color.parseColor(theme.uiText))
+        x.setOnClickListener { clearPlace() }
+        row.addView(x, LinearLayout.LayoutParams(dp(48), dp(44)))
+        card.addView(row)
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        lp.setMargins(dp(12), 0, dp(12), dp(if (landscapeNow()) 12 else 200))
+        if (landscapeNow()) { lp.width = dp(380); lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
+        overlay.addView(card, lp)
+        placeCard = card
+    }
+
+    private fun clearPlace() {
+        placeCard?.let { overlay.removeView(it) }
+        placeCard = null
+        pinned = null
+        pushPin()
+    }
+
+    private fun landscapeNow() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    /** تا مسیریاب داخلی (فاز D) آماده شود: برنامهٔ مسیریاب نصب‌شده با geo: باز می‌شود. */
+    private fun routeTo(h: PlaceHit) {
+        val uri = android.net.Uri.parse("geo:${h.lat},${h.lon}?q=${h.lat},${h.lon}(${android.net.Uri.encode(h.title)})")
+        try {
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {
+            toast("مسیریاب داخلی در نسخهٔ بعد؛ برنامهٔ مسیریابی دیگری هم نصب نیست")
+        }
+    }
+
     // ---------------------------------------------------------------- settings panel
 
     private fun openSettings() {
@@ -774,6 +898,9 @@ class MainActivity : Activity() {
         pill.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         pill.background = roundedBg(Color.parseColor(theme.glass), 26f, Color.parseColor(theme.glassBorder), 1f)
         topBar.addView(pill, LinearLayout.LayoutParams(0, dp(54), 1f))
+        pill.isClickable = true
+        pill.contentDescription = "جستجوی مکان"
+        pill.setOnClickListener { openSearch() }
 
         modeButton = FrameLayout(this)
         val modeIcon = tintedIcon(R.drawable.ic_layers, Color.parseColor(theme.accent), 23)

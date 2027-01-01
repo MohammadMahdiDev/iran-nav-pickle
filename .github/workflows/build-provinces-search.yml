@@ -1,0 +1,127 @@
+name: Build offline province search index (SQLite FTS4)
+# نمایهٔ جستجوی آفلاین هر استان (tools/build_search.py) → ریلیز provinces-v3 + افزودن فیلد search به provinces-manifest.json همان ریلیز
+on:
+  push:
+    branches: [v3-maplibre]
+    paths: [".github/workflows/build-provinces-search.yml", "tools/build_search.py"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "برچسب ریلیز استان‌ها"
+        required: true
+        default: "provinces-v3"
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.ids.outputs.ids }}
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=geofabrik-iran-pbf-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: iran-latest.osm.pbf
+          key: ${{ steps.key.outputs.key }}
+      - name: Download Iran OSM extract (Geofabrik, ODbL)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: curl -fL --retry 5 --retry-delay 10 -o iran-latest.osm.pbf https://download.geofabrik.de/asia/iran/iran-latest.osm.pbf
+      - id: ids
+        run: |
+          python3 -c "import json;print('ids='+json.dumps([p['id'] for p in json.load(open('data/provinces.json',encoding='utf-8'))['provinces']]))" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        id: ${{ fromJson(needs.prepare.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          python3 -m pip install -q osmium
+      - uses: actions/cache/restore@v4
+        with:
+          path: iran-latest.osm.pbf
+          key: ${{ needs.prepare.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Build ${{ matrix.id }}.search.sqlite
+        env:
+          PID: ${{ matrix.id }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          BBOX=$(python3 -c "
+          import json,os
+          p={x['id']:x for x in json.load(open('data/provinces.json',encoding='utf-8'))['provinces']}[os.environ['PID']]
+          b=p['bbox'];print(f\"{b['minLon']},{b['minLat']},{b['maxLon']},{b['maxLat']}\")")
+          osmium extract --strategy complete_ways --bbox "$BBOX" --overwrite -o small.osm.pbf iran-latest.osm.pbf
+          python3 tools/build_search.py --pbf small.osm.pbf --bbox "$BBOX" --out "out/$PID.search.sqlite"
+          python3 - <<'PY'
+          import sqlite3, os
+          f = f"out/{os.environ['PID']}.search.sqlite"; c = sqlite3.connect(f)
+          n = c.execute("select count(*) from place").fetchone()[0]
+          q = c.execute("select count(*) from place_fts where norm match 'خیابان*'").fetchone()[0]
+          print(f, n, "rows; 'خیابان*' ->", q, "; MB", round(os.path.getsize(f)/1e6, 2))
+          assert n > 50
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-${{ matrix.id }}
+          path: out/*.search.sqlite
+          retention-days: 7
+
+  publish:
+    needs: [prepare, build]
+    if: ${{ always() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: search-*
+          path: out
+          merge-multiple: true
+      - name: Merge search entries into manifest + upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || 'provinces-v3' }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" -p provinces-manifest.json -D out --clobber
+          python3 - <<'PY'
+          import hashlib, json, os
+          tag = os.environ["TAG"]; repo = os.environ["GITHUB_REPOSITORY"]
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+          m = json.load(open("out/provinces-manifest.json", encoding="utf-8"))
+          n = 0
+          for p in m["provinces"]:
+              f = f"out/{p['id']}.search.sqlite"
+              if not os.path.exists(f):
+                  continue
+              h = hashlib.sha256(open(f, "rb").read()).hexdigest()
+              p["search"] = {"fileName": os.path.basename(f), "url": f"{base}/{os.path.basename(f)}",
+                             "sizeBytes": os.path.getsize(f), "sha256": h, "format": "sqlite-fts4"}
+              n += 1
+          json.dump(m, open("out/provinces-manifest.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          print("search entries", n, "/", len(m["provinces"]),
+                "total MB", round(sum(p.get("search", {}).get("sizeBytes", 0) for p in m["provinces"]) / 1e6, 1))
+          PY
+          gh release upload "$TAG" out/*.search.sqlite out/provinces-manifest.json --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: provinces-manifest-with-search
+          path: out/provinces-manifest.json

@@ -1,0 +1,170 @@
+package ir.mahdi.irannav.ui
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import ir.mahdi.irannav.core.PersianFormat
+import ir.mahdi.irannav.search.PlaceHit
+import ir.mahdi.irannav.search.SearchIndex
+import ir.mahdi.irannav.search.SearchRank
+import ir.mahdi.irannav.theme.MapTheme
+import java.util.concurrent.Executors
+
+/** صفحهٔ جستجوی آفلاین (تمام‌صفحه روی نقشه): کادر متن + فهرست نتایج با نوع و فاصله. */
+@SuppressLint("ViewConstructor")
+class SearchPanel(
+    context: Context,
+    private val theme: MapTheme,
+    private val index: SearchIndex,
+    private val font: Typeface?,
+    private val fontBold: Typeface?,
+    private val here: () -> Pair<Double, Double>?,
+    private val onPick: (PlaceHit) -> Unit,
+    private val onClose: () -> Unit
+) : FrameLayout(context) {
+    private val ui = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    @Volatile private var generation = 0
+    private val results = ArrayList<PlaceHit>()
+    private val input = EditText(context)
+    private val status = TextView(context)
+    private val adapter = Adapter()
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun c(hex: String) = Color.parseColor(hex)
+
+    init {
+        setBackgroundColor(c("#E6000000"))
+        isClickable = true
+        val col = LinearLayout(context)
+        col.orientation = LinearLayout.VERTICAL
+        col.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        col.setPadding(dp(14), dp(14), dp(14), dp(8))
+
+        val bar = LinearLayout(context)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.background = GradientDrawable().apply {
+            cornerRadius = dp(24).toFloat(); setColor(c(theme.uiSurface)); setStroke(dp(1), c(theme.glassBorder))
+        }
+        bar.setPadding(dp(16), 0, dp(6), 0)
+        input.hint = "جستجوی مکان، خیابان، محله…"
+        input.setHintTextColor(c(theme.uiTextDim))
+        input.setTextColor(c(theme.uiText))
+        input.textSize = 16f
+        input.typeface = font
+        input.background = null
+        input.isSingleLine = true
+        input.imeOptions = EditorInfo.IME_ACTION_SEARCH
+        input.textDirection = View.TEXT_DIRECTION_RTL
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
+            override fun afterTextChanged(s: Editable?) = schedule(s?.toString() ?: "")
+        })
+        input.setOnEditorActionListener { _, _, _ -> runQuery(input.text.toString()); true }
+        bar.addView(input, LinearLayout.LayoutParams(0, dp(52), 1f))
+        val close = TextView(context)
+        close.text = "✕"
+        close.textSize = 18f
+        close.setTextColor(c(theme.uiText))
+        close.gravity = Gravity.CENTER
+        close.contentDescription = "بستن"
+        close.setOnClickListener { dismiss() }
+        bar.addView(close, LinearLayout.LayoutParams(dp(44), dp(44)))
+        col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
+
+        status.setTextColor(c(theme.uiTextDim))
+        status.textSize = 13f
+        status.typeface = font
+        status.setPadding(dp(8), dp(10), dp(8), dp(4))
+        status.text = "نام مکان را بنویسید (آفلاین، از نقشه‌های نصب‌شده)"
+        col.addView(status)
+
+        val list = ListView(context)
+        list.adapter = adapter
+        list.divider = GradientDrawable().apply { setColor(c(theme.glassBorder)) }
+        list.dividerHeight = 1
+        list.setOnItemClickListener { _, _, pos, _ -> results.getOrNull(pos)?.let { hideKeyboard(); onPick(it) } }
+        col.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(col, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    fun focus() {
+        input.requestFocus()
+        post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, 0) }
+    }
+
+    private fun hideKeyboard() {
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
+    }
+
+    fun dismiss() {
+        hideKeyboard()
+        generation++
+        worker.shutdownNow()
+        onClose()
+    }
+
+    private val pending = Runnable { runQuery(input.text.toString()) }
+    private fun schedule(q: String) {
+        ui.removeCallbacks(pending)
+        if (q.isBlank()) { generation++; results.clear(); adapter.notifyDataSetChanged(); return }
+        ui.postDelayed(pending, 260)
+    }
+
+    private fun runQuery(q: String) {
+        val gen = ++generation
+        val loc = here()
+        status.text = "در حال جستجو…"
+        if (worker.isShutdown) return
+        worker.execute {
+            val out = runCatching { index.search(q, loc?.first, loc?.second) }.getOrDefault(emptyList())
+            ui.post {
+                if (gen != generation) return@post
+                results.clear(); results.addAll(out); adapter.notifyDataSetChanged()
+                status.text = if (out.isEmpty()) "چیزی پیدا نشد. استان موردنظر را از «نقشه‌های آفلاین» دانلود کنید."
+                else "${PersianFormat.digits(out.size)} نتیجه"
+            }
+        }
+    }
+
+    private inner class Adapter : BaseAdapter() {
+        override fun getCount() = results.size
+        override fun getItem(p: Int) = results[p]
+        override fun getItemId(p: Int) = p.toLong()
+        override fun getView(p: Int, convert: View?, parent: ViewGroup?): View {
+            val row = (convert as? LinearLayout) ?: LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                addView(TextView(context).apply { textSize = 16f; typeface = fontBold; setTextColor(c(theme.uiText)); textDirection = View.TEXT_DIRECTION_RTL })
+                addView(TextView(context).apply { textSize = 12.5f; typeface = font; setTextColor(c(theme.uiTextDim)); textDirection = View.TEXT_DIRECTION_RTL })
+            }
+            val h = results[p]
+            (row.getChildAt(0) as TextView).text = h.title
+            val sub = StringBuilder(SearchRank.typeFa(h.type))
+            if (h.distanceM >= 0) sub.append(" · ").append(PersianFormat.distance(h.distanceM))
+            if (h.nameEn.isNotEmpty() && h.nameEn != h.title) sub.append(" · ").append(h.nameEn)
+            (row.getChildAt(1) as TextView).text = sub
+            return row
+        }
+    }
+}

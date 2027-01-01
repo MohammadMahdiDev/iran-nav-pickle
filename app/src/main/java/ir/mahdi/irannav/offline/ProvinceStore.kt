@@ -120,6 +120,7 @@ object ProvinceStore {
         fileFor(id, rec?.fileName ?: "$id.mbtiles").delete()
         File(dir, "$id.mbtiles.part").delete()
         File(dir, "$id.mbtiles.part.sha").delete()
+        searchFile(id).delete()
         saveInstalled(installed() - id)
         notifyChanged()
     }
@@ -164,6 +165,7 @@ object ProvinceStore {
             if (!part.renameTo(target)) throw IOException("جابه‌جایی فایل ناموفق بود")
             partSha.delete()
             saveInstalled(installed() + (e.id to ProvinceLogic.installedRecord(e)))
+            downloadSearch(e, cancel)
             active.remove(e.id)
         } catch (_: InterruptedException) {
             active.remove(e.id) // لغو: part می‌ماند تا بعداً با Range ادامه یابد
@@ -173,6 +175,28 @@ object ProvinceStore {
             cancels.remove(e.id)
             notifyChanged()
         }
+    }
+
+    fun searchFile(id: String) = File(dir, "$id.search.sqlite")
+
+    /** نمایهٔ جستجو (چند مگابایت) پس از نقشه؛ شکستش نصب نقشه را خراب نمی‌کند. */
+    private fun downloadSearch(e: ProvinceEntry, cancel: AtomicBoolean) {
+        if (e.searchUrl.isEmpty() || e.searchSha256.isEmpty()) return
+        val target = searchFile(e.id)
+        if (target.isFile && Sha256.matches(target, e.searchSha256)) return
+        val part = File(dir, "${e.id}.search.sqlite.part")
+        repeat(3) { attempt ->
+            if (cancel.get()) return
+            try {
+                part.delete()
+                val c = open(e.searchUrl, 0)
+                try { c.inputStream.use { i -> part.outputStream().use { i.copyTo(it, 64 * 1024) } } } finally { c.disconnect() }
+                if (Sha256.matches(part, e.searchSha256) && part.renameTo(target)) return
+            } catch (_: IOException) {
+                Thread.sleep(1500L * (attempt + 1))
+            }
+        }
+        part.delete()
     }
 
     private fun download(e: ProvinceEntry, part: File, cancel: AtomicBoolean) {
@@ -218,7 +242,7 @@ object ProvinceStore {
             c.instanceFollowRedirects = false
             c.connectTimeout = 20_000
             c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", "IranNav/3.1 (Android)")
+            c.setRequestProperty("User-Agent", "IranNav/3.2 (Android)")
             c.setRequestProperty("Accept-Encoding", "identity")
             if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
             val code = c.responseCode
