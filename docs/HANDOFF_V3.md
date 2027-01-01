@@ -23,5 +23,8 @@
 (پس از هر push به‌روز می‌شود — بخش «آخرین وضعیت» پایین را ببین)
 
 ## آخرین وضعیت
-- run 53063016554: گلیف‌ها ✅ (بررسی جهت سبز)، MBTiles ✅ (۲۷۶۵ کاشی، ۱۴٫۵ مگابایت، همهٔ خیابان‌های هدف پیدا شد)، JUnit + assembleRelease ✅ (APKها: arm64 ≈ ۲۸٫۶MB، armv7 ≈ ۲۵٫۴MB، universal ≈ ۳۷MB)، امضای v2/v3 ✅؛ مرحلهٔ بررسی ایستا به‌خاطر grep اشتباه `sdkVersion` (aapt2 می‌نویسد `minSdkVersion`) شکست خورد ← اصلاح شد و دوباره push شد.
-- باقی‌مانده: سبز شدن کامل، دیدن آرتیفکت `checks` (glyph-check-*.png، preview-*.png، update-compat.txt)، انتشار خودکار ریلیز `app-v3.0.0`.
+- run 53063919403 (کامیت d788f26) **سبز** شد و ریلیز `app-v3.0.0` خودکار منتشر شد: arm64-v8a ≈ ۲۸٫۶MB، armeabi-v7a ≈ ۲۵٫۴MB، universal ≈ ۳۷٫۰MB + `glyph-check-regular.png`.
+- بررسی‌ها: جهت گلیف ✅، پوشش MBTiles ✅ (۲۷۶۵ کاشی z10–16، ۱۵٫۲MB؛ محلاتی، آیت‌الله سعیدی، خاوران، مینای شمالی/جنوبی، ولیعصر، انقلاب، امام علی)، JUnit ✅، امضای v2+v3 ✅، minSdk 27 ✅، ACCESS_NETWORK_STATE ✅، بدون x86 ✅، `MainActivity$locationListener$1` با هر ۴ متد و بدون لامبدا ✅.
+- گواهی v2.0.1 = `CN=Android Debug` (SHA-256 240b0853…) ≠ گواهی v3 = `CN=IranNav Release` (SHA-256 1a6599f7…) ← **نصب روی v2 ممکن نیست؛ ابتدا حذف**.
+- آخرین push: اصلاح برچسب‌های برعکسِ فقط در ابزار پیش‌نمایش `tools/preview_mbtiles.py` (bidi دوباره روی Pillow+raqm) — ربطی به اپ ندارد.
+- باقی‌مانده / پیشنهاد: تست واقعی روی Honor X9b و FYT UIS8141E توسط مالک (هرگز روی دستگاه واقعی تست نشده)؛ در صورت مشکل، `filesDir/last_crash.txt` را بفرستد. گزینه‌های بعدی: اسکرین‌شات خودکار با امولاتور در CI، گسترش BBOX در `android-v3.yml`.

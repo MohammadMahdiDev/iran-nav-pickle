@@ -73,6 +73,11 @@ def px_to_lonlat(x, y, z):
 
 
 def shape_fa(text):
+    # اگر Pillow با libraqm ساخته شده باشد خودش شکل‌دهی و bidi را انجام می‌دهد؛ اعمال دوبارهٔ
+    # get_display متن را برعکس می‌کرد (فقط در این پیش‌نمایش؛ ربطی به گلیف‌پک اپ ندارد).
+    from PIL import features
+    if features.check("raqm"):
+        return text
     try:
         return get_display(arabic_reshaper.reshape(text))
     except Exception:
