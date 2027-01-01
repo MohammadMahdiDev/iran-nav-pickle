@@ -56,6 +56,11 @@ jobs:
           python3 tools/check_glyphs.py --glyphs app/src/main/assets/glyphs/Vazirmatn-Bold \
             --font app/src/main/res/font/vazirmatn_bold.ttf --png out/checks/glyph-check-bold.png
 
+      - name: Render speedometer digits 0..240 (same font + SpeedDigits geometry)
+        run: |
+          python3 tools/render_speed_digits.py --font app/src/main/res/font/vazirmatn_bold.ttf \
+            --kt app/src/main/java/ir/mahdi/irannav/core/SpeedDigits.kt --out out/checks/speedometer-digits.png
+
       # ---------------------------------------------------------------- MBTiles برداری تهران
       - name: mbtiles cache key
         id: mbkey

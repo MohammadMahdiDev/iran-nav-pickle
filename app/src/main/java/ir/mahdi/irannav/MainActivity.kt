@@ -680,6 +680,9 @@ class MainActivity : Activity() {
         }
     }
 
+    /** کپسول تیرهٔ نیمه‌شفاف برای برچسب‌های شناور روی نقشه (در هر دو تم شب و روز خوانا) */
+    private fun labelCapsule(): GradientDrawable = roundedBg(LABEL_CAPSULE, 12f, LABEL_CAPSULE_BORDER, 0.8f)
+
     private fun blend(base: Int, overlay: Int, alpha: Float): Int {
         val r = (Color.red(base) * (1 - alpha) + Color.red(overlay) * alpha).toInt()
         val g = (Color.green(base) * (1 - alpha) + Color.green(overlay) * alpha).toInt()
@@ -814,17 +817,22 @@ class MainActivity : Activity() {
         recLabel.text = "ثبت سریع"
         recLabel.textSize = 10.5f
         recLabel.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        recLabel.setPadding(0, dp(4), 0, 0)
+        // v3.1: کپسول تیرهٔ نیمه‌شفاف زیر برچسب تا روی نام خیابان‌ها (تم شب و روز) همیشه خوانا بماند
+        recLabel.setPadding(dp(9), dp(2), dp(9), dp(3))
         recLabel.gravity = Gravity.CENTER
-        recordWrap.addView(recLabel)
+        recLabel.setTextColor(LABEL_TEXT)
+        recLabel.background = labelCapsule()
+        recordWrap.addView(recLabel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(5) })
         overlay.addView(recordWrap)
 
         // —— اعتبار داده
         attribution = TextView(this)
         attribution.text = "© OpenStreetMap"
         attribution.textSize = 9f
-        attribution.setTextColor(Color.parseColor(theme.uiTextDim))
-        attribution.alpha = 0.75f
+        attribution.setTextColor(LABEL_TEXT)
+        attribution.alpha = 0.85f
+        attribution.setPadding(dp(7), dp(1), dp(7), dp(2))
+        attribution.background = labelCapsule()
         overlay.addView(attribution)
 
         applyThemeToUi()
@@ -855,9 +863,9 @@ class MainActivity : Activity() {
 
         recordButton.background = roundedBg(Color.parseColor(theme.accent), 30f, Color.parseColor("#33FFFFFF"), 1f)
         if (::recordWrap.isInitialized) {
-            (recordWrap.getChildAt(1) as? TextView)?.setTextColor(Color.parseColor(theme.uiText))
+            (recordWrap.getChildAt(1) as? TextView)?.setTextColor(LABEL_TEXT)
         }
-        attribution.setTextColor(Color.parseColor(theme.uiTextDim))
+        attribution.setTextColor(LABEL_TEXT)
         // آیکن‌ها
         (pill.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.accent))
         (modeButton.getChildAt(0) as? ImageView)?.setColorFilter(Color.parseColor(theme.accent))
@@ -902,7 +910,9 @@ class MainActivity : Activity() {
                 topInset = insets.systemWindowInsetTop
                 @Suppress("DEPRECATION")
                 bottomInset = insets.systemWindowInsetBottom
-                sideInset = 0
+                // v3.1: روی API 27 (مانیتور افقی) نوار ناوبری ممکن است کنار صفحه باشد
+                @Suppress("DEPRECATION")
+                sideInset = Math.max(insets.systemWindowInsetLeft, insets.systemWindowInsetRight)
             }
             layoutWidgets()
             insets
@@ -924,9 +934,12 @@ class MainActivity : Activity() {
         topBar.layoutParams = tb
 
         // v3: لوگو/اتریبیوشن/قطب‌نمای MapLibre بالای نوار ژست و زیر نوار بالا بمانند
+        // v3.1: سرعت‌سنج گوشهٔ پایین-چپ است؛ لوگو و «i» را بالای آن می‌بریم تا زیرش پنهان نشوند
+        val gaugeTop = if (landscape) dp(12 + 146) else dp(14 + 116)
+        val gaugeSide = if (landscape) sideInset + dp(18) else side
         map?.uiSettings?.let { ui ->
-            ui.setLogoMargins(sideInset + dp(8), 0, 0, bottomInset + dp(6))
-            ui.setAttributionMargins(sideInset + dp(100), 0, 0, bottomInset + dp(6))
+            ui.setLogoMargins(gaugeSide + dp(4), 0, 0, bottomInset + gaugeTop + dp(6))
+            ui.setAttributionMargins(gaugeSide + dp(92), 0, 0, bottomInset + gaugeTop + dp(6))
             ui.setCompassMargins(0, topInset + dp(76), sideInset + dp(14), 0)
         }
 
@@ -946,7 +959,8 @@ class MainActivity : Activity() {
             }
             driveButton.layoutParams = FrameLayout.LayoutParams(dp(190), dp(58)).apply {
                 gravity = Gravity.BOTTOM or Gravity.START
-                bottomMargin = bottomInset + dp(92)
+                // v3.1: بالاتر از ثبت سریع (۶۸ + برچسب کپسولی ≈ ۳۰ + حاشیهٔ ۱۲) تا هم‌پوشانی نداشته باشد
+                bottomMargin = bottomInset + dp(128)
                 marginStart = sideInset + dp(18)
             }
             driveButtonText.textSize = 15f
@@ -1007,6 +1021,12 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        val LABEL_TEXT = Color.parseColor("#FFFFFF")
+        val LABEL_CAPSULE = Color.parseColor("#B3121019")        // ≈ ۷۰٪ تیره
+        val LABEL_CAPSULE_BORDER = Color.parseColor("#26FFFFFF")
     }
 
     private fun toast(msg: String) {

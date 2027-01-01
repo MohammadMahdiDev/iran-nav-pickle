@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.view.View
 import ir.mahdi.irannav.R
 import ir.mahdi.irannav.core.PersianFormat
+import ir.mahdi.irannav.core.SpeedDigits
 import kotlin.math.min
 
 /**
@@ -138,35 +139,31 @@ class SpeedometerView(context: Context) : View(context) {
     }
 
     private val inkRect = android.graphics.Rect()
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /**
-     * v3: ارقام سرعت یکی‌یکی و چپ‌به‌راست رسم می‌شوند تا مرکز عمودی «جوهر» (نه fontMetrics)
-     * روی مرکز دایره بنشیند. «۰» فارسی در وزیرمتن یک نقطهٔ ریز و توخالی است که در مانیتور خودرو
-     * دیده نمی‌شد؛ به‌جایش یک بیضی توپرِ درشت به پهنای ≈ نصف رقم و در ارتفاع میانهٔ ارقام رسم می‌شود.
-     * FILL_AND_STROKE با ضخامت کم، ارقام را کاملاً توپر و خوانا می‌کند.
+     * ارقام سرعت یکی‌یکی و چپ‌به‌راست رسم می‌شوند تا مرکز عمودی «جوهر» روی مرکز دایره بنشیند.
+     * v3.1: «۰» یک بیضیِ توخالیِ درشت (نه بیضیِ توپرِ ریز v3.0 که مثل نقطه دیده می‌شد) — هندسه در
+     * [SpeedDigits] و تست‌شده در SpeedDigitsTest؛ tools/render_speed_digits.py همان را در CI رندر می‌کند.
      */
     private fun drawSpeedDigits(canvas: Canvas, text: String, cx: Float, cy: Float) {
+        val size = textPaint.textSize
         textPaint.style = Paint.Style.FILL_AND_STROKE
-        textPaint.strokeWidth = textPaint.textSize * 0.018f
+        textPaint.strokeWidth = size * 0.018f
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.getTextBounds("۸", 0, 1, inkRect)
         val inkH = inkRect.height().toFloat().coerceAtLeast(1f)
-        val refAdv = textPaint.measureText("۸")
         val baseline = cy + inkH / 2f - inkRect.bottom
         val inkMidY = baseline + inkRect.top + inkH / 2f
-        val advances = text.map { if (it == '۰') refAdv * 0.92f else textPaint.measureText(it.toString()) }
-        var x = cx - advances.sum() / 2f
-        for ((i, ch) in text.withIndex()) {
-            val adv = advances[i]
-            if (ch == '۰') {
-                val w = refAdv * 0.46f
-                val h = inkH * 0.56f
-                fillPaint.color = textPaint.color
-                canvas.drawOval(x + (adv - w) / 2f, inkMidY - h / 2f, x + (adv + w) / 2f, inkMidY + h / 2f, fillPaint)
+        for (slot in SpeedDigits.layout(text, size, cx) { textPaint.measureText(it.toString()) }) {
+            if (slot.isZero) {
+                val r = SpeedDigits.ring(slot, size, inkMidY)
+                ringPaint.color = textPaint.color
+                ringPaint.strokeWidth = r.stroke
+                canvas.drawOval(r.left, r.top, r.right, r.bottom, ringPaint)
             } else {
-                canvas.drawText(ch.toString(), x, baseline, textPaint)
+                canvas.drawText(slot.ch.toString(), slot.x, baseline, textPaint)
             }
-            x += adv
         }
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.style = Paint.Style.FILL
