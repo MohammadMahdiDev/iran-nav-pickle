@@ -180,6 +180,7 @@ class MainActivity : Activity() {
         mapView.getMapAsync(object : OnMapReadyCallback {
             override fun onMapReady(mapLibreMap: MapLibreMap) {
                 map = mapLibreMap
+                layoutWidgets()
                 loadStyle()
                 mapLibreMap.addOnCameraIdleListener { updateStreetAndAlerts() }
             }
@@ -739,7 +740,8 @@ class MainActivity : Activity() {
 
         modeButton = FrameLayout(this)
         val modeIcon = tintedIcon(R.drawable.ic_layers, Color.parseColor(theme.accent), 23)
-        modeButton.addView(modeIcon)
+        // v3: آیکن دقیقاً وسط دایره (LinearLayout.LayoutParams داخل FrameLayout گرانش نداشت و آیکن به گوشه می‌رفت)
+        modeButton.addView(modeIcon, FrameLayout.LayoutParams(dp(23), dp(23), Gravity.CENTER))
         modeButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
         modeButton.setOnClickListener { toggleDriving() }
         val modeLp = LinearLayout.LayoutParams(dp(48), dp(48))
@@ -748,7 +750,7 @@ class MainActivity : Activity() {
 
         settingsButton = FrameLayout(this)
         val setIcon = tintedIcon(R.drawable.ic_settings, Color.parseColor(theme.uiText), 22)
-        settingsButton.addView(setIcon)
+        settingsButton.addView(setIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         settingsButton.background = roundedBg(Color.parseColor(theme.glass), 27f, Color.parseColor(theme.glassBorder), 1f)
         settingsButton.setOnClickListener { openSettings() }
         val setLp = LinearLayout.LayoutParams(dp(48), dp(48))
@@ -805,7 +807,7 @@ class MainActivity : Activity() {
         recordWrap.layoutDirection = View.LAYOUT_DIRECTION_RTL
         recordButton = FrameLayout(this)
         val recIcon = tintedIcon(R.drawable.ic_camera, Color.parseColor("#1A1622"), 24)
-        recordButton.addView(recIcon)
+        recordButton.addView(recIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         recordButton.setOnClickListener { askQuickRecord() }
         recordWrap.addView(recordButton)
         val recLabel = TextView(this)
@@ -920,6 +922,13 @@ class MainActivity : Activity() {
             marginEnd = if (landscape) sideInset + dp(16) else side
         }
         topBar.layoutParams = tb
+
+        // v3: لوگو/اتریبیوشن/قطب‌نمای MapLibre بالای نوار ژست و زیر نوار بالا بمانند
+        map?.uiSettings?.let { ui ->
+            ui.setLogoMargins(sideInset + dp(8), 0, 0, bottomInset + dp(6))
+            ui.setAttributionMargins(sideInset + dp(100), 0, 0, bottomInset + dp(6))
+            ui.setCompassMargins(0, topInset + dp(76), sideInset + dp(14), 0)
+        }
 
         // بنر هشدار
         val ab = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {

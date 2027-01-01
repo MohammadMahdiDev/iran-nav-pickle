@@ -56,12 +56,16 @@ jobs:
             --font app/src/main/res/font/vazirmatn_bold.ttf --png out/checks/glyph-check-bold.png
 
       # ---------------------------------------------------------------- MBTiles برداری تهران
+      - name: mbtiles cache key
+        id: mbkey
+        run: echo "key=mbtiles-v3-$(echo "$BBOX-$MINZ-$MAXZ" | sha1sum | cut -c1-12)-${{ hashFiles('tools/build_mbtiles.py') }}" >> "$GITHUB_OUTPUT"
+
       - name: Cache mbtiles
         id: mbcache
         uses: actions/cache@v4
         with:
           path: out/tehran.mbtiles
-          key: mbtiles-v3-${{ env.BBOX }}-${{ env.MINZ }}-${{ env.MAXZ }}-${{ hashFiles('tools/build_mbtiles.py') }}
+          key: ${{ steps.mbkey.outputs.key }}
 
       - name: Build Tehran mbtiles from OSM (Geofabrik, ODbL)
         if: steps.mbcache.outputs.cache-hit != 'true'

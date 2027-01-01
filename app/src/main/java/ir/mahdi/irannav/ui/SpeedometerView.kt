@@ -120,10 +120,7 @@ class SpeedometerView(context: Context) : View(context) {
             textPaint.textSize = size
             tw = textPaint.measureText(speedText)
         }
-        val fm = textPaint.fontMetrics
-        // مرکز عمودی جوهر عدد روی مرکز دایره
-        val baseline = cy - (fm.ascent + fm.descent) / 2f + dp(1.5f)
-        canvas.drawText(speedText, cx, baseline, textPaint)
+        drawSpeedDigits(canvas, speedText, cx, cy)
 
         // واحد
         smallPaint.textSize = dp(9.6f)
@@ -138,5 +135,40 @@ class SpeedometerView(context: Context) : View(context) {
             fillPaint.color = if (overLimit) danger else accent
             canvas.drawCircle(px, py, dp(3.4f), fillPaint)
         }
+    }
+
+    private val inkRect = android.graphics.Rect()
+
+    /**
+     * v3: ارقام سرعت یکی‌یکی و چپ‌به‌راست رسم می‌شوند تا مرکز عمودی «جوهر» (نه fontMetrics)
+     * روی مرکز دایره بنشیند. «۰» فارسی در وزیرمتن یک نقطهٔ ریز و توخالی است که در مانیتور خودرو
+     * دیده نمی‌شد؛ به‌جایش یک بیضی توپرِ درشت به پهنای ≈ نصف رقم و در ارتفاع میانهٔ ارقام رسم می‌شود.
+     * FILL_AND_STROKE با ضخامت کم، ارقام را کاملاً توپر و خوانا می‌کند.
+     */
+    private fun drawSpeedDigits(canvas: Canvas, text: String, cx: Float, cy: Float) {
+        textPaint.style = Paint.Style.FILL_AND_STROKE
+        textPaint.strokeWidth = textPaint.textSize * 0.018f
+        textPaint.textAlign = Paint.Align.LEFT
+        textPaint.getTextBounds("۸", 0, 1, inkRect)
+        val inkH = inkRect.height().toFloat().coerceAtLeast(1f)
+        val refAdv = textPaint.measureText("۸")
+        val baseline = cy + inkH / 2f - inkRect.bottom
+        val inkMidY = baseline + inkRect.top + inkH / 2f
+        val advances = text.map { if (it == '۰') refAdv * 0.92f else textPaint.measureText(it.toString()) }
+        var x = cx - advances.sum() / 2f
+        for ((i, ch) in text.withIndex()) {
+            val adv = advances[i]
+            if (ch == '۰') {
+                val w = refAdv * 0.46f
+                val h = inkH * 0.56f
+                fillPaint.color = textPaint.color
+                canvas.drawOval(x + (adv - w) / 2f, inkMidY - h / 2f, x + (adv + w) / 2f, inkMidY + h / 2f, fillPaint)
+            } else {
+                canvas.drawText(ch.toString(), x, baseline, textPaint)
+            }
+            x += adv
+        }
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.style = Paint.Style.FILL
     }
 }
