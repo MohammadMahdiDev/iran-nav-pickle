@@ -23,11 +23,67 @@ env:
   MAXZ: "16"
 
 jobs:
+  # ---------------------------------------------------------------- بستهٔ صوتی سخنگوی فارسی (v3.5.0)
+  # فقط وقتی voice/phrases.tsv یا tools/build_voice.py عوض شده باشد (sourceHash در manifest) با Piper ساخته
+  # و یک بار روی همین شاخه کامیت می‌شود تا ساخت APK به Piper وابسته نباشد. push با GITHUB_TOKEN ران تازه راه نمی‌اندازد.
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Voice pack freshness
+        id: fresh
+        run: echo "state=$(python3 tools/build_voice.py --model none --out app/src/main/assets/voice --check-hash)" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Build voice pack (Piper fa_IR-amir-medium → Opus)
+        if: steps.fresh.outputs.state == 'stale'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          python3 -m pip install -q "piper-tts>=1.5"
+          python3 -c "import importlib.metadata as m; print('piper-tts', m.version('piper-tts'))"
+          mkdir -p .work out/checks
+          B=https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/amir/medium
+          curl -fsSL --retry 3 -o .work/fa_IR-amir-medium.onnx "$B/fa_IR-amir-medium.onnx"
+          curl -fsSL --retry 3 -o .work/fa_IR-amir-medium.onnx.json "$B/fa_IR-amir-medium.onnx.json"
+          curl -fsSL --retry 3 "$B/MODEL_CARD" | tee out/checks/voice-model-card.txt
+          python3 tools/build_voice.py --model .work/fa_IR-amir-medium.onnx --out app/src/main/assets/voice | tee out/checks/voice-build.txt
+          du -cb app/src/main/assets/voice/* | tail -1
+
+      - name: Commit generated voice pack (once)
+        id: commit
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.fresh.outputs.state }}" = "stale" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/src/main/assets/voice
+            git commit -m "بستهٔ صوتی سخنگوی فارسی آفلاین (ساخته‌شده در CI با Piper fa_IR-amir-medium)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.fresh.outputs.state == 'stale'
+        with:
+          name: voice-checks
+          path: out/checks/
+
   build:
+    needs: voice
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.voice.outputs.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -99,6 +155,22 @@ jobs:
           python3 tools/check_graph.py out/tehran.graph --route 35.7009,51.3917,35.7017,51.4452 --min-km 4.5 --max-km 9 | tee out/checks/graph-tehran.txt
           python3 -c "import sqlite3;c=sqlite3.connect('out/tehran-search.sqlite');print('tehran search rows',c.execute('select count(*) from place').fetchone()[0],'ولی عصر ->',c.execute(\"select count(*) from place_fts where norm match 'ولی* عصر*'\").fetchone()[0])" | tee out/checks/search-tehran.txt
           python3 tools/check_mbtiles.py app/src/main/assets/maps/tehran-sample.mbtiles | tee out/checks/mbtiles-coverage.txt
+
+      - name: Voice pack check (every phrase present, total < 4 MB)
+        run: |
+          python3 - <<'PYV' | tee out/checks/voice-pack.txt
+          import json, os
+          d = "app/src/main/assets/voice"
+          m = json.load(open(d + "/manifest.json", encoding="utf-8"))
+          ids = [l.split("\t")[0] for l in open("voice/phrases.tsv", encoding="utf-8") if l.strip() and not l.startswith("#")]
+          have = {c["id"] for c in m["clips"]}
+          miss = [i for i in ids if i not in have or not os.path.isfile(os.path.join(d, i + ".ogg"))]
+          total = sum(os.path.getsize(os.path.join(d, c["file"])) for c in m["clips"])
+          print("voice:", m["voice"], "| license:", m["license"])
+          print("clips:", len(m["clips"]), "total bytes:", total)
+          assert not miss, miss
+          assert total < 4 * 1024 * 1024
+          PYV
 
       - name: Map preview (best effort)
         continue-on-error: true
@@ -173,6 +245,7 @@ jobs:
             unzip -l "$f" > .list.txt
             grep -E "libmaplibre.so|tehran-sample.mbtiles" .list.txt | awk '{print $1, $4}' || true
             echo "glyph files: $(grep -c 'assets/glyphs/.*pbf' .list.txt)"
+            echo "voice clips: $(grep -c 'assets/voice/.*ogg' .list.txt)" | tee -a out/checks/voice-apk.txt
             if grep -qE "lib/(x86|x86_64)/" .list.txt; then echo "unexpected x86 libs"; exit 1; fi
             rm -rf .dex && mkdir .dex && unzip -q -o "$f" 'classes*.dex' -d .dex
             for d in .dex/classes*.dex; do $BT/dexdump "$d"; done > .dex/dump.txt
@@ -222,5 +295,5 @@ jobs:
             if [ "$FORCE" != "true" ]; then echo "release $TAG exists — skip"; exit 0; fi
             gh release delete "$TAG" --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
           fi
-          gh release create "$TAG" out/apk/* --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+          gh release create "$TAG" out/apk/* --target "$(git rev-parse HEAD)" -R "$GITHUB_REPOSITORY" \
               --title "مسیریاب ایران v$VER (MapLibre)" --notes-file "$NOTES"

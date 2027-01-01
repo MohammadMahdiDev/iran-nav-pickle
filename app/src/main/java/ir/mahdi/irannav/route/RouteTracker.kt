@@ -5,13 +5,15 @@ import kotlin.math.sqrt
 
 /**
  * پیگیری پیشرفت روی مسیر: نزدیک‌ترین نقطهٔ خط مسیر، فاصله تا مانور بعدی، خروج از مسیر
- * (بیش از [offRouteM] متر در [offRouteFixes] موقعیت پیاپی) و گفتار هر مانور در آستانه‌ها.
+ * (بیش از [offRouteM] متر در [offRouteFixes] موقعیت پیاپی) و اعلان صوتی ساخت‌یافتهٔ ([SpeechCue]) هر مانور در آستانه‌ها.
  */
 class RouteTracker(
     val points: DoubleArray,
     val steps: List<Step>,
     private val offRouteM: Double = 40.0,
-    private val offRouteFixes: Int = 2
+    private val offRouteFixes: Int = 2,
+    destLat: Double = Double.NaN,
+    destLon: Double = Double.NaN
 ) {
     private val m = points.size / 2
     val cum = DoubleArray(m)
@@ -22,6 +24,18 @@ class RouteTracker(
         totalM = if (m > 0) cum[m - 1] else 0.0
     }
 
+    /** v3.5: سمت مقصد نسبت به جهت آخرین قطعهٔ مسیر (+1 راست، -1 چپ، 0 نامعلوم یا روی خود مسیر) */
+    val destSide: Int = run {
+        if (m < 2 || destLat.isNaN() || destLon.isNaN()) return@run 0
+        val la = points[(m - 1) * 2]; val lo = points[(m - 1) * 2 + 1]
+        if (Geo2.dist(la, lo, destLat, destLon) < 8.0) return@run 0
+        val kx = cos(Math.toRadians(la))
+        val ax = (lo - points[(m - 2) * 2 + 1]) * kx; val ay = la - points[(m - 2) * 2]
+        val bx = (destLon - lo) * kx; val by = destLat - la
+        val cross = ax * by - ay * bx          // مثبت = چپ (شرق=x، شمال=y)
+        if (cross > 0) -1 else if (cross < 0) 1 else 0
+    }
+
     var alongM = 0.0; private set
     var offDistanceM = 0.0; private set
     private var lastIdx = 0
@@ -29,7 +43,10 @@ class RouteTracker(
     private val spokenStage = HashMap<Int, Int>()
 
     class Update(val nextStepIndex: Int, val distanceToNextM: Double, val remainingM: Double,
-                 val offRoute: Boolean, val arrived: Boolean, val speak: String?)
+                 val offRoute: Boolean, val arrived: Boolean, val cue: SpeechCue?) {
+        /** متن کامل برای TTS (سازگاری با نسخه‌های قبل) */
+        val speak: String? get() = cue?.text
+    }
 
     private fun project(lat: Double, lon: Double, from: Int, to: Int): Pair<Double, Double> {
         val kx = 111_320.0 * cos(Math.toRadians(lat)); val ky = 110_574.0
@@ -67,7 +84,7 @@ class RouteTracker(
         var next = steps.indexOfFirst { it.atM > along + 3.0 && it.maneuver != Maneuver.DEPART }
         if (next < 0) next = steps.size - 1
         val toNext = (steps[next].atM - along).coerceAtLeast(0.0)
-        var speak: String? = null
+        var cue: SpeechCue? = null
         if (!off && next >= 0) {
             val stage = when {
                 toNext <= 40 -> 3
@@ -79,13 +96,13 @@ class RouteTracker(
             if (stage > prev) {
                 spokenStage[next] = stage
                 val s = steps[next]
-                speak = when {
+                cue = when {
                     s.maneuver == Maneuver.ARRIVE && stage == 3 -> null   // «رسیدید» را MainActivity یک بار می‌گوید
-                    stage == 3 -> "اکنون " + s.text
-                    else -> Instructions.spokenDistance(toNext) + " دیگر، " + s.text
+                    stage == 3 -> SpeechCue.maneuver(s, null, destSide)
+                    else -> SpeechCue.maneuver(s, toNext, destSide)
                 }
             }
         }
-        return Update(next, toNext, remaining, off, arrived, speak)
+        return Update(next, toNext, remaining, off, arrived, cue)
     }
 }

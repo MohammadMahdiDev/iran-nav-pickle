@@ -30,6 +30,20 @@ object CrashLogger {
 
     fun crashFile(context: Context): File = File(context.filesDir, CRASH_FILE)
 
+    const val NONFATAL_FILE = "nonfatal.log"
+
+    /** v3.5: خطای غیرکشنده (مثل شکست پخش کلیپ صوتی) در `filesDir/nonfatal.log` (حداکثر ~۶۴KB، قدیمی‌ها دور ریخته می‌شوند). */
+    @Synchronized
+    fun logNonFatal(context: Context, tag: String, t: Throwable) {
+        try {
+            val f = File(context.filesDir, NONFATAL_FILE)
+            if (f.isFile && f.length() > 64 * 1024) f.writeText(f.readText().takeLast(32 * 1024))
+            val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            f.appendText("$ts [$tag] ${t.javaClass.simpleName}: ${t.message}\n")
+        } catch (_: Throwable) {
+        }
+    }
+
     /** نصب هندلر سراسری. خطا را می‌نویسد و سپس به هندلر پیش‌فرض سیستم می‌سپارد. */
     @Synchronized
     fun install(context: Context) {

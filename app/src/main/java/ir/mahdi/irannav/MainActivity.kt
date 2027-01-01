@@ -33,6 +33,8 @@ import org.maplibre.android.geometry.LatLngBounds
 import ir.mahdi.irannav.route.Maneuver
 import ir.mahdi.irannav.route.NavEngine
 import ir.mahdi.irannav.route.RouteTracker
+import ir.mahdi.irannav.route.SpeechCue
+import ir.mahdi.irannav.voice.VoicePrompter
 import ir.mahdi.irannav.route.TravelMode
 import ir.mahdi.irannav.route.Instructions
 import ir.mahdi.irannav.search.SearchHistory
@@ -221,7 +223,7 @@ class MainActivity : Activity() {
     }
     override fun onPause() { super.onPause(); mapView.onPause() }
     override fun onStop() { super.onStop(); mapView.onStop() }
-    override fun onDestroy() { runCatching { searchIndex.close() }; runCatching { tts?.shutdown() }; routeExec.shutdownNow(); stopLocation(); mapView.onDestroy(); super.onDestroy() }
+    override fun onDestroy() { runCatching { searchIndex.close() }; runCatching { voice.release() }; runCatching { tts?.shutdown() }; routeExec.shutdownNow(); stopLocation(); mapView.onDestroy(); super.onDestroy() }
     override fun onLowMemory() { super.onLowMemory(); mapView.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); mapView.onSaveInstanceState(outState) }
 
@@ -377,7 +379,7 @@ class MainActivity : Activity() {
             gauge.speedKmh = speedKmh.roundToInt()
             gauge.hasFix = true
             pushUserLocation()
-            if (navActive) onNavLocation(loc)
+            if (navActive) { onNavLocation(loc); overspeedCheck() }
             autoDrivingCheck()
             if (drivingMode) followUser()
             updateStreetAndAlerts()
@@ -498,6 +500,8 @@ class MainActivity : Activity() {
     private fun updateAlert(loc: Location, userPx: PointF?, queryPoint: PointF?) {
         var bestText: String? = null
         var bestDist = Double.MAX_VALUE
+        var bestCam: String? = null
+        var bestCamLimit = 0
 
         // نقاط ثبت دستی (همیشه و بدون نیاز به رندر)
         for (p in manualStore.all()) {
@@ -513,6 +517,8 @@ class MainActivity : Activity() {
                 val distTxt = PersianFormat.digits(Math.max(1, Math.round(d).toInt())) + " متری"
                 bestText = if (p.kind == MANUAL_KIND_CAMERA) "دوربین سرعت (ثبت شما) در $distTxt"
                 else "دست‌انداز (ثبت شما) در $distTxt"
+                bestCam = if (p.kind == MANUAL_KIND_CAMERA) "%.4f,%.4f".format(java.util.Locale.US, p.lat, p.lon) else null
+                bestCamLimit = 0
             }
         }
 
@@ -539,6 +545,8 @@ class MainActivity : Activity() {
                         bestDist = d
                         val distTxt = PersianFormat.digits(Math.max(1, Math.round(d).toInt())) + " متری"
                         val ms: Number? = f.getNumberProperty("maxspeed")
+                        bestCam = if (camera) "%.4f,%.4f".format(java.util.Locale.US, lat, lon) else null
+                        bestCamLimit = ms?.toInt() ?: 0
                         bestText = when {
                             camera && ms != null -> "دوربین سرعت در $distTxt · محدودیت ${PersianFormat.digits(ms.toInt())}"
                             camera -> "دوربین سرعت در $distTxt"
@@ -550,6 +558,9 @@ class MainActivity : Activity() {
             }
         }
 
+        // v3.5.0: هر دوربین یک بار در هر مسیریابی گفته می‌شود
+        val cam = bestCam
+        if (navActive && cam != null && spokenCameras.add(cam)) speak(SpeechCue.camera(bestCamLimit))
         val txt = bestText
         if (txt == null) {
             alertBanner.visibility = View.GONE
@@ -729,6 +740,14 @@ class MainActivity : Activity() {
     private var ttsReady = false
     private var ttsWarned = false
     private var graphFetchTried = false
+    // v3.5.0: سخنگوی فارسی آفلاین (کلیپ‌های Opus) با بازگشت به TTS گوشی
+    private val voice by lazy { VoicePrompter(applicationContext, { voiceMode() }, { tts }, { ttsReady }) }
+    private var navMuteButton: TextView? = null
+    private val spokenCameras = HashSet<String>()
+    private var lastOverspeedMs = 0L
+    private var overspeedFixes = 0
+
+    private fun voiceMode(): String = prefs.getString("voice_mode", VoicePrompter.MODE_CLIPS) ?: VoicePrompter.MODE_CLIPS
 
     /** v3.3: «مسیریابی به اینجا» با مسیریاب داخلی آفلاین (به‌جای geo:) */
     private fun routeTo(h: PlaceHit) {
@@ -764,10 +783,10 @@ class MainActivity : Activity() {
                     val p = list.first()
                     plans = list
                     plan = p
-                    tracker = RouteTracker(p.route.points, p.steps)
+                    tracker = RouteTracker(p.route.points, p.steps, destLat = dest.lat, destLon = dest.lon)
                     pushRoute()
                     if (reroute) {
-                        speak("مسیر دوباره محاسبه شد")
+                        speak(SpeechCue.rerouted())
                         updateNavBanner(null)
                     } else {
                         showRouteCard(p, null)
@@ -817,7 +836,7 @@ class MainActivity : Activity() {
     private fun selectPlan(i: Int) {
         val p = plans.getOrNull(i) ?: return
         plan = p
-        tracker = RouteTracker(p.route.points, p.steps)
+        tracker = RouteTracker(p.route.points, p.steps, destLat = navDest?.lat ?: Double.NaN, destLon = navDest?.lon ?: Double.NaN)
         pushRoute()
         showRouteCard(p, null)
     }
@@ -943,6 +962,8 @@ class MainActivity : Activity() {
         navActive = true
         followSuspended = false
         ensureTts()
+        spokenCameras.clear()
+        speak(SpeechCue.navStarted())
         topBar.visibility = View.GONE
         if (!drivingMode) toggleDriving()
         showNavBanner()
@@ -962,7 +983,9 @@ class MainActivity : Activity() {
         navBanner?.let { overlay.removeView(it) }
         navBanner = null
         topBar.visibility = View.VISIBLE
-        if (stopVoice) tts?.stop()
+        // «به مقصد رسیدید» با پایان مسیریابی بریده نمی‌شود
+        voice.stop(keepArrival = !stopVoice)
+        navMuteButton = null
         if (pinned != null) clearPlace()
         followSuspended = false
     }
@@ -983,7 +1006,20 @@ class MainActivity : Activity() {
         sub.textSize = if (landscapeNow()) 15f else 13.5f
         sub.setTextColor(Color.parseColor(theme.accent))
         sub.setTypeface(resources.getFont(R.font.vazirmatn_bold))
-        b.addView(sub); b.addView(main)
+        // v3.5.0: دکمهٔ بی‌صدا/باصدا کنار فاصله (متن دستور بنر تغییر نمی‌کند)
+        val top = LinearLayout(this)
+        top.orientation = LinearLayout.HORIZONTAL
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.addView(sub, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val mute = TextView(this)
+        mute.gravity = Gravity.CENTER
+        mute.textSize = 18f
+        mute.background = roundedBg(Color.parseColor(theme.glass), 18f, Color.parseColor(theme.glassBorder), 1f)
+        mute.setOnClickListener { toggleMute() }
+        top.addView(mute, LinearLayout.LayoutParams(dp(40), dp(36)))
+        navMuteButton = mute
+        refreshMuteButton()
+        b.addView(top); b.addView(main)
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
         lp.setMargins(sideInset + dp(12), topInset + dp(10), sideInset + dp(12), 0)
         if (landscapeNow()) { lp.width = dp(520); lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
@@ -1011,12 +1047,12 @@ class MainActivity : Activity() {
         val u = t.onLocation(loc.latitude, loc.longitude, acc)
         updateNavBanner(u)
         if (u.arrived) {
-            speak("به مقصد رسیدید")
+            speak(SpeechCue.arrived(t.destSide))
             toast("به مقصد رسیدید")
             endNavigation(stopVoice = false)
             return
         }
-        u.speak?.let { speak(it) }
+        u.cue?.let { speak(it) }
         val now = SystemClock.elapsedRealtime()
         if (u.offRoute && now - lastRerouteMs > 8000) {
             lastRerouteMs = now
@@ -1032,16 +1068,60 @@ class MainActivity : Activity() {
                 val r = t.setLanguage(Locale("fa", "IR"))
                 ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
             }
-            if (!ttsReady && !ttsWarned) {
-                ttsWarned = true
-                runOnUiThread { toast("صدای فارسی روی این دستگاه نصب نیست؛ دستورها فقط نوشته می‌شوند") }
+            runOnUiThread {
+                // v3.5.0: در حالت «سخنگو» نبودِ TTS فارسی فقط نام خیابان را حذف می‌کند
+                val needTts = voiceMode() == VoicePrompter.MODE_TTS || (voiceMode() == VoicePrompter.MODE_CLIPS && !voice.clipsAvailable)
+                if (!ttsReady && !ttsWarned && needTts) {
+                    ttsWarned = true
+                    toast("صدای فارسی روی این دستگاه نصب نیست؛ دستورها فقط نوشته می‌شوند")
+                }
             }
         }
     }
 
-    private fun speak(text: String) {
-        if (!ttsReady) return
-        runCatching { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav") }
+    /** v3.5.0: همهٔ اعلان‌ها از صف VoicePrompter (کلیپ/TTS/بی‌صدا طبق voice_mode) */
+    private fun speak(cue: SpeechCue) = voice.speak(cue)
+
+    private fun setVoiceMode(m: String) {
+        val cur = voiceMode()
+        if (cur != VoicePrompter.MODE_MUTE) prefs.edit().putString("voice_mode_last", cur).apply()
+        prefs.edit().putString("voice_mode", m).apply()
+        if (m == VoicePrompter.MODE_MUTE) voice.stop()
+        if (m == VoicePrompter.MODE_TTS) { ttsWarned = false; ensureTts() }
+        refreshMuteButton()
+    }
+
+    private fun toggleMute() {
+        if (voiceMode() == VoicePrompter.MODE_MUTE)
+            setVoiceMode(prefs.getString("voice_mode_last", VoicePrompter.MODE_CLIPS) ?: VoicePrompter.MODE_CLIPS)
+        else setVoiceMode(VoicePrompter.MODE_MUTE)
+    }
+
+    private fun refreshMuteButton() {
+        val b = navMuteButton ?: return
+        val muted = voiceMode() == VoicePrompter.MODE_MUTE
+        b.text = if (muted) "🔇" else "🔊"
+        b.contentDescription = if (muted) "راهنمای صوتی خاموش است؛ برای روشن کردن لمس کنید" else "راهنمای صوتی روشن است؛ برای بی‌صدا کردن لمس کنید"
+    }
+
+    /** دکمهٔ «آزمایش صدا»: «دویست متر دیگر، به چپ بپیچید» */
+    private fun testVoice() {
+        ensureTts()
+        if (voiceMode() == VoicePrompter.MODE_MUTE) { toast("راهنمای صوتی بی‌صداست"); return }
+        val step = ir.mahdi.irannav.route.Step(Maneuver.LEFT, "", 200.0, 0.0, 0.0, 0.0)
+        voice.stop()
+        speak(SpeechCue.maneuver(step, 200.0))
+    }
+
+    /** v3.5.0: هشدار صوتی سرعت بیش از حد (حین راهنمایی؛ ۳ fix پیاپی بالای محدودیت+۷، حداکثر هر ۳۰ ثانیه) */
+    private fun overspeedCheck() {
+        val lim = currentLimit
+        overspeedFixes = if (navActive && lim in 30..130 && speedKmh > lim + 7) overspeedFixes + 1 else 0
+        val now = SystemClock.elapsedRealtime()
+        if (overspeedFixes >= 3 && now - lastOverspeedMs > 30_000) {
+            lastOverspeedMs = now
+            speak(SpeechCue.overspeed(lim))
+        }
     }
 
     // ---------------------------------------------------------------- دکمهٔ موقعیت من (v3.3)
@@ -1166,6 +1246,53 @@ class MainActivity : Activity() {
             lp.topMargin = dp(6)
             card.addView(row, lp)
         }
+
+        // v3.5.0: راهنمای صوتی — سخنگو (پیش‌فرض) / صدای گوشی / بی‌صدا + آزمایش صدا
+        val vTitle = TextView(this)
+        vTitle.text = "راهنمای صوتی"
+        vTitle.setTextColor(Color.parseColor(theme.uiText))
+        vTitle.textSize = 15f
+        vTitle.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        vTitle.setPadding(0, dp(14), 0, dp(2))
+        card.addView(vTitle)
+        val vRow = LinearLayout(this)
+        vRow.orientation = LinearLayout.HORIZONTAL
+        val modes = listOf(VoicePrompter.MODE_CLIPS to "سخنگو", VoicePrompter.MODE_TTS to "صدای گوشی", VoicePrompter.MODE_MUTE to "بی‌صدا")
+        val modeViews = ArrayList<TextView>()
+        fun paintModes() {
+            val cur = voiceMode()
+            for ((i, v) in modeViews.withIndex()) {
+                val sel = modes[i].first == cur
+                v.text = modes[i].second + if (sel) " ✓" else ""
+                v.setTextColor(if (sel) Color.parseColor("#1A1622") else Color.parseColor(theme.uiText))
+                v.background = if (sel) roundedBg(Color.parseColor(theme.accent), 14f, Color.parseColor(theme.glassBorder), 1f)
+                else roundedBg(Color.parseColor(theme.glass), 14f, Color.parseColor(theme.glassBorder), 1f)
+                v.contentDescription = "حالت صدا: " + modes[i].second + if (sel) "، انتخاب‌شده" else ""
+            }
+        }
+        for ((i, md) in modes.withIndex()) {
+            val v = TextView(this)
+            v.gravity = Gravity.CENTER
+            v.textSize = 13.5f
+            v.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+            v.setPadding(dp(6), dp(9), dp(6), dp(9))
+            v.setOnClickListener { setVoiceMode(md.first); paintModes() }
+            modeViews += v
+            vRow.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(6) })
+        }
+        paintModes()
+        card.addView(vRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        val test = TextView(this)
+        test.text = "آزمایش صدا"
+        test.gravity = Gravity.CENTER
+        test.textSize = 14f
+        test.setTypeface(resources.getFont(R.font.vazirmatn_bold))
+        test.setTextColor(Color.parseColor(theme.uiText))
+        test.background = roundedBg(Color.parseColor(theme.glass), 16f, Color.parseColor(theme.accent), 1f)
+        test.setPadding(dp(12), dp(10), dp(12), dp(10))
+        test.contentDescription = "آزمایش صدا: پخش یک دستور نمونه"
+        test.setOnClickListener { testVoice() }
+        card.addView(test, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         val offline = TextView(this)
         offline.text = "مدیریت نقشه‌های آفلاین ۳۱ استان"

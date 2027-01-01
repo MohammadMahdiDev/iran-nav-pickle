@@ -261,3 +261,14 @@ cp app/build/outputs/apk/release/app-release.apk build/iran-nav-v2.0.1.apk
   کامل آفلاین در همان محدوده دیده می‌شود. گردش‌کار ساخت MBTiles بقیهٔ استان‌ها آماده است ولی اجرا
   نشده و UI دانلود/تعویض بسته در نسخهٔ بعدی اضافه می‌شود.
 - مسیریابی نوبت‌به‌نوبت و جستجو هنوز پیاده نشده‌اند (در نقشهٔ راه نسخهٔ بعد).
+
+
+---
+
+## سخنگوی فارسی آفلاین (v3.5.0)
+
+- فهرست عبارت‌ها: `voice/phrases.tsv` (شناسهٔ انگلیسی ⇥ متن فارسی؛ ۵۵ کلیپ: فاصله‌ها، مانورها، خروجی‌های ۱ تا ۸ میدان، هشدارها، محدودیت سرعت ۳۰ تا ۱۲۰).
+- ساخت: `tools/build_voice.py` فقط در CI (job `voice` در `.github/workflows/android-v3.yml`): Piper → بریدن سکوت → `loudnorm` (‎-16 LUFS) → Opus در ‎.ogg (mono، 28kbps) → `app/src/main/assets/voice/*.ogg` + `manifest.json` (id، file، durationMs). اگر `sourceHash` در manifest با `phrases.tsv` + اسکریپت یکی باشد دوباره ساخته نمی‌شود؛ خروجی یک بار توسط CI کامیت می‌شود و ساخت APK به Piper وابسته نیست.
+- **صدا و مجوز:** Piper voice `fa_IR-amir-medium` از [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/fa/fa_IR/amir/medium) — طبق MODEL_CARD: دادهٔ آموزشی datacula.com/tts-databases با مجوز **CC0**، fine-tune از مدل پایهٔ rdh (CC0). صدای `fa_IR-gyro-medium` بررسی شد ولی مجوزش در MODEL_CARD فقط «See URL» است، پس استفاده نشد. خود Piper (`piper-tts`، GPL-3.0-or-later) فقط ابزار ساخت در CI است و در APK نیست.
+- جایگزینی با صدای ضبط‌شدهٔ انسانی: فقط فایل‌های هم‌نام `app/src/main/assets/voice/<id>.ogg` را عوض کنید (Opus/ogg، mono). اپ پس از هر نصب/به‌روزرسانی APK فایل‌ها را دوباره در `filesDir/voice` کپی می‌کند، پس تغییر manifest لازم نیست.
+- پخش: `voice/VoicePrompter.kt` (MediaPlayer با setNextMediaPlayer، USAGE_ASSISTANCE_NAVIGATION_GUIDANCE، AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) و منطق خالص `voice/VoiceSequencer.kt` (Cue → کلیپ‌ها، صف اولویت‌دار با حذف تکرار ۱۰ ثانیه).
